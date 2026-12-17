@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl" data-root="../"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Consensus, Forks ו־Reorganizations | הנדסת מערכות קריפטו</title><meta name="description" content="כיצד מחליפים היסטוריה בלי לקבל עסקה פסולה? נבנה Undo, נעקוב אחר Reorg ונפריד בין אישורים, רוב כוח גיבוב וסופיות."><meta property="og:title" content="Consensus, Forks ו־Reorganizations | הנדסת מערכות קריפטו"><meta property="og:description" content="כיצד מחליפים היסטוריה בלי לקבל עסקה פסולה? נבנה Undo, נעקוב אחר Reorg ונפריד בין אישורים, רוב כוח גיבוב וסופיות."><meta name="theme-color" content="#1a1846"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%231a1846' d='M0 0h32v32H0z'/%3E%3Cpath fill='%238f9bff' d='M5 5h6v6H5zM21 5h6v6h-6zM13 13h6v6h-6zM5 21h6v6H5z'/%3E%3Cpath fill='%23ffd23f' d='M13 5h6v6h-6zM21 21h6v6h-6z'/%3E%3C/svg%3E"><link rel="stylesheet" href="../assets/style.css">
+<script>try{if(localStorage.getItem('ce:sheet')==='dark')document.documentElement.dataset.sheet='dark'}catch(e){}</script></head>
+<body data-view="chapter"><a class="skip" href="#main">דילוג לתוכן</a>
+<header class="top"><a class="brand" href="../index.html">הנדסת מערכות קריפטו</a><span class="now"></span><nav><a href="../glossary.html">מילון</a><button data-open="menu">כל הפרקים</button><button data-open="search" aria-keyshortcuts="Control+K Meta+K">חיפוש</button></nav><div class="progress"></div></header>
+<main id="main"><article id="chapter" data-chapter="22"><header class="chead"><p class="part">פרק 22, Bitcoin ברמת הפרוטוקול</p><h1>Consensus, Forks ו־Reorganizations</h1><p class="lead">כיצד מחליפים היסטוריה בלי לקבל עסקה פסולה? נבנה Undo, נעקוב אחר Reorg ונפריד בין אישורים, רוב כוח גיבוב וסופיות.</p>
+<div class="brief"><div><h2>בסיום הפרק תוכלו</h2><ul><li>להבחין בין תקפות, עבודה ובחירת קצה פעיל.</li><li>לשחזר מצב UTXO בניתוק ולחבר ענף חלופי בסדר הנכון.</li><li>לנתח אישורים ומתקפת רוב תחת הנחות מפורשות.</li></ul></div><div><h2>לפני שמתחילים</h2><p><a href="18-transactions.html">18. עסקאות ו־UTXO</a><a href="19-script.html">19. Script, כתובות ותנאי הוצאה</a><a href="20-bitcoin-signing.html">20. חתימת עסקת Bitcoin</a><a href="21-blocks-pow.html">21. בלוקים ו־Proof of Work</a></p><p class="facts">15 דקות קריאה. טיוטה ערוכה, מהדורה 0.1. סקירת מקורות: 18.10.2026.</p></div></div></header><div class="body"><div class="txt sheet"><section id="ch22-agreement" data-terms=""><h2>22.1 על מה בדיוק מסכימים?</h2>
+<p>לאחר שלמדנו כיצד בודקים חתימה ובלוק, נותרה שאלה שאינה מקומית: מה עושים כאשר קיימות שתי היסטוריות אפשריות? שני בלוקים יכולים לעבור את הבדיקות ביחס לאותו הורה, אך לכלול עסקאות שונות. אין די במשפט &quot;הבלוק תקף&quot; כדי לבחור איזה מצב UTXO ישמש לעסקה הבאה.</p>
+<p>הסכמה ב־Bitcoin כוללת כמה רבדים: כללי תקפות שקובעים מה מותר; מנגנון הפצת נתונים; כלל בחירה בין נתיבים מתחרים; והנחות לגבי כוח חישוב ותקשורת שמאפשרות לצמתים להתכנס. אין סבב שבו כל כתובת IP מצביעה על כל עסקה, ואין שרת שמכריז בשם כולם שהרשימה סופית.</p>
+<p>נחשוב על צומת כעל קורא של עץ בלוקים. הוא יכול לדעת על כמה ענפים, לשמור כותרות של אחרים ולהחזיק מצב פעיל עבור ענף אחד. העסקאות בענפים שונים אינן מחוברות אוטומטית זו לזו. מצב שבו תשלום התקבל בענף א׳ אינו מוכיח שאותו תשלום קיים בענף ב׳.</p>
+<p>הבחנה זו חשובה למילה &quot;אמת&quot;. כללים קובעים אילו מעברים חוקיים; בחירת השרשרת קובעת איזה רצף חוקי מאומץ כרגע. היא אינה בוחרת אם המשוואה של חתימה נכונה, ואינה משנה בדיעבד את תוצאות החישוב. היא בוחרת בין רצפים שעשויים להיות חוקיים בנפרד אך בלתי תואמים זה לזה.</p>
+</section><section id="ch22-fork-choice" data-terms="fork-choice"><h2>22.2 בחירת שרשרת תקפה עם עבודה מצטברת</h2>
+<p><a class="term" data-term="fork-choice" href="../glossary.html#glossary-fork-choice">Fork Choice</a> הוא כלל הבחירה בין היסטוריות מתחרות. ב־Bitcoin מעדיפים נתיב תקף בעל עבודה מצטברת רבה יותר. בפרק 21 חישבנו את תרומת העבודה מן היעד. כאן נוסיף את המילה המכריעה: תקף. שרשרת בעלת גיבובים רבים אינה יכולה להנפיק יותר מן המותר או להוציא UTXO בלי חתימה ולהפוך בשל כך לקבילה.</p>
+<p>דוגמה מספרית דמיונית: להורה משותף עבודה מצטברת 1,000. ענף א׳ מוסיף שלושה בלוקים שכל אחד תורם 20, ולכן מגיע ל־1,060. ענף ב׳ מוסיף שני בלוקים שכל אחד תורם 35, ולכן מגיע ל־1,070. אם שתי האפשרויות עומדות בכללי היעד והתקפות הרלוונטיים, ענף ב׳ עדיף אף שהוא קצר יותר. המספרים נועדו להמחיש חיבור עבודה; אין בהם היתר לכורה לשנות יעד בין בלוקים בלי כללי התאמה.</p>
+<p>צומת עשוי לזהות תחילה נתיב כותרות בעל עבודה גבוהה, אך עדיין לא להחזיק את כל גופי הבלוקים או לא לסיים בדיקת Script. &quot;הכותרת הטובה ביותר הידועה&quot; ו־&quot;הקצה הפעיל המאומת&quot; אינם בהכרח אותו אובייקט. תכנון ממשק או API צריך לשמר את ההבחנה כדי לא לדווח על תשלום מאומת על בסיס מידע חלקי.</p>
+<p>כאשר העבודה שווה, אין כלל קונצנזוס שאומר שכל העולם חייב לבחור באותה אלפביתיות של גיבוב. סדר הגעה ושיקולי מימוש יכולים להשפיע על הבחירה המקומית. בלוק נוסף על אחד הענפים יכול לשבור את השוויון. לפיכך חילוקי דעות זמניים בין צמתים ישרים הם חלק מהמודל, לא הוכחה אוטומטית לתקיפה.</p>
+</section><section id="ch22-natural-fork" data-terms="stale-block"><h2>22.3 כיצד נוצר Fork בלי שאיש פעל בזדון?</h2>
+<p>נניח ששני כורים רואים את אותו קצה H. כורה אחד מוצא A, ובטרם A מגיע אל הכורה השני, השני מוצא B. שניהם מצביעים ל־H. A ו־B יכולים להיות תקפים, אך לא יכולים להיות שני הבלוקים הבאים באותו גובה באותו נתיב. צמתים שקיבלו A קודם עשויים לבנות עליו, ואחרים על B.</p>
+<p>אם נמצא אחר כך A2 המצביע ל־A, והנתיב דרך A2 מייצג עבודה רבה יותר, צמתים שמכירים את הנתונים ומאמתים אותם יעברו אליו. B הופך ל־<a class="term" data-term="stale-block" href="../glossary.html#glossary-stale-block">Stale Block</a>: בלוק שאינו בענף הפעיל הנבחר, אף שהוא עשוי להיות תקף ביחס להורה שלו. אין להסיק מכך שהחתימות בו פגומות.</p>
+<p>המילה orphan משמשת לעיתים בשיח ככינוי לבלוק כזה, אך במימושי רשת יש גם משמעות אחרת: אובייקט שההורה או הקלטים הנדרשים לו עדיין אינם ידועים. עדיף לתאר במפורש &quot;בלוק מחוץ לענף הפעיל&quot; לעומת &quot;בלוק שהורהו חסר&quot;. חסר מידע אינו אותו מצב כמו הפסד בתחרות.</p>
+<p>לא כל העסקאות ב־B אבודות. חלקן עשויות להופיע גם ב־A, חלקן יכולות להיכלל מאוחר יותר, וחלקן מתנגשות עם מה שכבר נצרך בענף שנבחר. לעומת זאת, תגמול coinbase של B אינו הופך לתגמול מאושר בשרשרת הפעילה. זו אחת הסיבות שמשתמשים בהבשלה לפני הוצאת תגמולי כרייה.</p>
+</section><section id="ch22-common-ancestor" data-terms="common-ancestor"><h2>22.4 מוצאים את האב המשותף</h2>
+<p><a class="term" data-term="common-ancestor" href="../glossary.html#glossary-common-ancestor">אב משותף</a> הוא בלוק ששני הנתיבים עוברים דרכו. לצורך Reorganization מחפשים את המשותף האחרון: אחריו הנתיבים נפרדים. אם הקצה הפעיל הוא A3 והקצה החדש הוא B4, אין סיבה למחוק או לחשב מחדש את כל ההיסטוריה מ־Genesis אם שני הנתיבים משותפים עד H.</p>
+<p>אלגוריתם פשוט מתחיל בהשוואת גבהים. מקדמים לאחור את המצביע הגבוה עד שהגבהים שווים, ואז מזיזים את שניהם להורים עד שהם נפגשים. אפשר לשפר את הביצועים בעזרת אינדקסים ומצביעי דילוג. קוד Core כולל מבני אינדקס שמקשרים להורים ומסייעים לניווט; המבנה ההנדסי אינו חלק מהבתים המשודרים של הכותרת. <a class="ref" href="#ch22-ref-core30-chain" aria-label="מקור 1">[1]</a></p>
+<figure class="dg"><div class="dgb"><div class="tree "><div class="rw"><div class="k3"><b>H</b><span>האב המשותף</span></div></div><div class="ar"><i></i><i></i></div><div class="rw"><div class="k4"><b>A</b></div><div class="k2"><b>B</b></div></div><div class="ar"><i></i><i></i></div><div class="rw"><div class="k4"><b>A2</b></div><div class="k2"><b>B2</b></div></div><div class="ar"><i class=no></i><i></i></div><div class="rw"><div></div><div class="k2"><b>B3</b></div></div></div></div><figcaption>איור 22.1. בהנחת עבודה שווה לכל בלוק ותקפות של שני הענפים, הנתיב דרך B3 עדיף. H נשאר משותף.</figcaption></figure>
+<p>הבדל חשוב בין &quot;יודעים את האב&quot; לבין &quot;יכולים לעבור&quot; הוא זמינות המצב ונתוני השחזור. צומת שמכיר כותרת ישנה לא בהכרח מחזיק כל קובץ בלוק או Undo הדרוש לניתוק עמוק. ניהול אחסון ו־pruning אינם משנים את הכללים, אך משפיעים על הפעולות שאפשר לבצע מיד ועל הצורך להוריד ולבנות מחדש נתונים.</p>
+</section><section id="ch22-undo" data-terms="undo-data"><h2>22.5 Undo: המידע שהפעולה קדימה מחקה</h2>
+<p>בעת הוצאת UTXO מסירים אותו מן המצב הפעיל ומוסיפים פלטים חדשים. כדי להפוך את הפעולה, לא די לדעת את מזהה העסקה: צריך לדעת את הפלטים שנצרכו, לרבות סכום, תנאי הוצאה ומטא־דאטה רלוונטי. <a class="term" data-term="undo-data" href="../glossary.html#glossary-undo-data">Undo Data</a> שומר את המידע הדרוש לשחזור הזה.</p>
+<p>למשל, לפני עסקה P קיים הפלט (F,0) עם 100 יחידות. P צורך אותו ויוצר (P,0) עם 90 יחידות. ניתוק P מוחק את (P,0) ומחזיר את (F,0) כפי שהיה. אם פלט F היה coinbase, יש לשחזר גם את עובדת היותו coinbase ואת גובהו כדי שבדיקות הבשלה עתידיות לא יתבססו על מידע מומצא. CTxUndo ו־CBlockUndo בקוד Core שומרים נתוני שחזור עבור קלטים ועסקאות. <a class="ref" href="#ch22-ref-core30-undo" aria-label="מקור 2">[2]</a></p>
+<p>סדר ההיפוך חייב להיות הפוך לסדר החיבור. אם C צורכת את (P,0), צריך קודם לנתק את C ולשחזר את הפלט של P, ורק אז לנתק את P. אחרת ננסה למחוק פלט שכבר נצרך ונשחזר מצב ביניים לא עקבי. זה דומה לביטול פעולות תלויות במסד נתונים, אך האובייקטים כאן הם פלטי עסקאות ומצב שרשרת.</p>
+<p>Undo אינו &quot;מחיקת היסטוריה&quot;. הבלוק יכול להישאר באחסון ובאינדקס כענף חלופי. מה שהשתנה הוא הנתיב שקובע את המצב הפעיל. כך אפשר לעבור שוב אם בהמשך יופיע מועמד אחר שעומד בכל התנאים.</p>
+</section><section id="ch22-reorganization" data-terms="reorganization"><h2>22.6 מעבר מצב: מנתקים אחורה, מחברים קדימה</h2>
+<p><a class="term" data-term="reorganization" href="../glossary.html#glossary-reorganization">Reorganization</a> הוא שינוי הנתיב הפעיל לאחר שנמצא מועמד עדיף. התהליך המושגי הוא: מציאת אב משותף, ניתוק בלוקים מן הקצה הישן לאחור, וחיבור הבלוקים החדשים מן האב כלפי הקצה החדש. כל בלוק חדש חייב להיבדק מול המצב שנוצר על ידי קודמיו בענף שלו, לא מול מצב הענף שננטש.</p>
+<p>נניח שב־H קיים UTXO של אליס. בענף A היא משלמת לסוחר; בענף B היא משלמת בחזרה לפלט שבשליטתה. כל עסקה יכולה להיות בעלת חתימה תקפה בפני עצמה. הצומת אינו מרשה לשתיהן לצרוך את ה־UTXO באותו נתיב. במעבר ל־B, הפלט של הסוחר שנוצר ב־A מוסר, ה־UTXO המקורי משוחזר, ואז נצרך על ידי העסקה שב־B.</p>
+<p>אין כאן &quot;שתי הוצאות שהפרוטוקול אישר באותה היסטוריה&quot;. יש שתי היסטוריות אפשריות, והיישום שהיה תלוי בענף הראשון איבד את הבסיס להנחתו. אם הסוחר כבר מסר מוצר שאינו ניתן להשבה, הנזק החיצוני אינו מתבטל כשמצב UTXO חוזר לאחור.</p>
+<p>ב־Core v30.0 אפשר לעקוב אחר ActivateBestChain, ActivateBestChainStep, DisconnectTip ו־ConnectTip, והקשר שלהן לבדיקת בלוקים ולמטמוני Coin. המימוש מנהל גם כשלים, אותות למאזינים ותחזוקת mempool. אין להחליף קריאה של התהליך הזה בתיאור &quot;שנה מצביע לבלוק האחרון&quot;. <a class="ref" href="#ch22-ref-core30-validation" aria-label="מקור 3">[3]</a></p>
+</section><section id="ch22-atomicity" data-terms=""><h2>22.7 מה קורה אם הענף החדש מתגלה כפסול?</h2>
+<p>נתיב כותרות מרשים יכול להכיל גוף בלוק פסול. נניח שהצומת ניתק חלק מן הענף הישן, התחיל לחבר מועמד, ובאחד הבלוקים גילה חתימה לא תקפה. הוא אינו רשאי להשאיר את העסקה הפסולה במצב רק מפני שכבר השקיע עבודה בהורדה. צריך לסמן את המועמד הפסול ולבחור מצב תקף מתאים תוך שמירת עקביות.</p>
+<p>במעבדת הפרק נשתמש בשיטה פשוטה: כל הניתוק והחיבור נעשים על עותקים בזיכרון; רק אם הכול הצליח מחזירים אובייקט מצב חדש. כשל משאיר את האובייקט הקודם ללא שינוי. זו אטומיות של קריאת פונקציה, לא תיאור של כל צעד פנימי ב־Core, ולא התחייבות להתאוששות מכיבוי באמצע כתיבה לדיסק.</p>
+<p>מערכת ייצור צריכה לחבר בין כמה רכיבים: מצב UTXO, אינדקס בלוקים, נתוני Undo, קצה פעיל, יומן ועדכונים למאזינים. &quot;כתבתי את המצב לקובץ&quot; אינו מספיק אם הקובץ והמצביע לקצה מתייחסים לגבהים שונים. עקרונות הסנכרון וההתאוששות מפרק האחסון חוזרים כאן בצורתם המעשית.</p>
+<p>גם אפליקציה מעל הצומת צריכה לעבד שינויי מצב באופן שניתן לחזרה. אם היא זוקפת הפקדה בכל אירוע חיבור בלוק, עליה לזהות את outpoint או אירוע הזיכוי ולבטל או לעדכן אותו בעת ניתוק. אחרת אותו תשלום עלול להיזקף פעמיים אחרי ניתוק וחיבור מחדש. מזהה אירוע ואידמפוטנטיות חשובים גם כשאין תוקף.</p>
+</section><section id="ch22-mempool-return" data-terms=""><h2>22.8 האם כל עסקה מבלוק שנותק חוזרת ל־Mempool?</h2>
+<p>לא בהכרח. עסקה שהוצאה משרשרת יכולה להישקל מחדש, אך צריכה להתאים למצב החדש ולמדיניות המקומית. אם הקלט שלה כבר נצרך בענף החדש, היא מתנגשת ואינה יכולה להיות מועמדת רגילה לאותו מצב. אם ההורה שלה נעלם, צריך לטפל בתלות. אם תנאי זמן או הבשלה השתנו, גם עסקה שהייתה כשירה לפני רגע עלולה לא להיות כשירה כעת.</p>
+<p>ה־mempool אינו העתק של &quot;כל העסקאות שלא נכנסו לבלוק&quot;. הוא מאגר מסונן ומוגבל של מועמדים מקומיים. בעת Reorg יש גם להסיר עסקאות וצאצאים שאינם מתאימים עוד, ולא רק להוסיף את מה שניתק. Core כולל מסלול ייעודי לעדכוני mempool בעקבות שינוי שרשרת. <a class="ref" href="#ch22-ref-core30-validation" aria-label="מקור 3">[3]</a></p>
+<p>נבחן תשלום P וילד C שמשתמש בעודף שלו. אם P הוכלל בענף החדש ללא שינוי, ייתכן ש־C עדיין כשיר. אם P הוחלף בעסקה אחרת עם מזהה אחר, C אינו יכול להצביע אוטומטית ל&quot;עודף המקביל&quot;. outpoint הוא הפניה מדויקת, לא בקשה למצוא ערך דומה השייך לאותו אדם.</p>
+<p>מכאן נגזרת דרישת ממשק: ארנק צריך להציג סטטוסים משתנים כגון לא מאושר, מאושר, מתנגש או דורש בדיקה. שמירת דגל קבוע בשם paid מיד לאחר קבלת הודעה ראשונה אינה מודל מספיק למערכת תשלומים על שרשרת עם סופיות הסתברותית.</p>
+</section><section id="ch22-lab" data-terms=""><h2>22.9 מעבדה: תשלום שמוחלף בענף אחר</h2>
+<p>הקוד משתמש במעבר UTXO מפרק 17 ומוסיף בלוקים סימבוליים, Undo ובחירת מועמד לפי סכום עבודה. שמות הבלוקים וערכי העבודה מגיעים מנתוני בדיקה מהימנים. אין כותרות, חישוב PoW, coinbase, נעילות זמן או חתימות אמיתיות. המודל מבודד את השאלה כיצד מחליפים היסטוריה בלי להשאיר פלטים מן הענף הלא נכון.</p>
+<figure class="code-block"><div class="code-header"><span>reorg_lab.py</span><button type="button" data-copy aria-label="העתקת הקוד">להעתיק</button></div><pre><code class="language-python"><span class="tok-string">&quot;&quot;&quot;In-memory fork/undo teaching model, NOT Bitcoin consensus.
+Block names and work are trusted fixture data, not headers or PoW claims.
+Authorization is an external pure callback; inherited seen_names is NOT BIP30.
+&quot;&quot;&quot;</span>
+<span class="tok-keyword">from</span> dataclasses <span class="tok-keyword">import</span> dataclass
+<span class="tok-keyword">from</span> utxo_state <span class="tok-keyword">import</span> Coin, Transfer, apply_transfer
+
+
+@dataclass(frozen=<span class="tok-keyword">True</span>)
+<span class="tok-keyword">class</span> Block:
+    name: str
+    parent: str
+    work: int
+    transactions: tuple = ()
+
+
+@dataclass(frozen=<span class="tok-keyword">True</span>)
+<span class="tok-keyword">class</span> TxUndo:
+    name: str
+    spent: tuple
+    created: tuple
+
+
+@dataclass(frozen=<span class="tok-keyword">True</span>)
+<span class="tok-keyword">class</span> Active:
+    path: tuple
+    utxos: dict
+    seen: frozenset
+    undo: tuple
+
+
+<span class="tok-keyword">def</span> check_path(path):
+    parent, names = <span class="tok-string">&#x27;root&#x27;</span>, {<span class="tok-string">&#x27;root&#x27;</span>}
+    <span class="tok-keyword">for</span> block <span class="tok-keyword">in</span> path:
+        <span class="tok-keyword">if</span> (<span class="tok-keyword">not</span> isinstance(block, Block) <span class="tok-keyword">or</span> <span class="tok-keyword">not</span> block.name <span class="tok-keyword">or</span> block.name <span class="tok-keyword">in</span> names
+                <span class="tok-keyword">or</span> block.parent != parent <span class="tok-keyword">or</span> type(block.work) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> int <span class="tok-keyword">or</span> block.work &lt;= <span class="tok-number">0</span>):
+            <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;invalid fixture path&#x27;</span>)
+        names.add(block.name)
+        parent = block.name
+
+
+<span class="tok-keyword">def</span> connect(utxos, seen, block, authorize):
+    state, names, undo = dict(utxos), frozenset(seen), []
+    <span class="tok-keyword">for</span> tx <span class="tok-keyword">in</span> block.transactions:
+        updated, new_names, fee = apply_transfer(state, names, tx, authorize)
+        undo.append(TxUndo(tx.name, tuple((k,state[k]) <span class="tok-keyword">for</span> k <span class="tok-keyword">in</span> tx.spends),
+                           tuple(((tx.name,i),coin) <span class="tok-keyword">for</span> i,coin <span class="tok-keyword">in</span> enumerate(tx.creates))))
+        state, names = updated, new_names
+        <span class="tok-comment"># Fee is removed from this model; no coinbase/issuance is simulated.</span>
+    <span class="tok-keyword">return</span> state, names, tuple(undo)
+
+
+<span class="tok-keyword">def</span> disconnect(utxos, seen, block_undo):
+    state, names = dict(utxos), set(seen)
+    <span class="tok-keyword">for</span> item <span class="tok-keyword">in</span> reversed(block_undo):
+        <span class="tok-keyword">if</span> item.name <span class="tok-keyword">not</span> <span class="tok-keyword">in</span> names:
+            <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;undo name mismatch&#x27;</span>)
+        <span class="tok-keyword">for</span> key, coin <span class="tok-keyword">in</span> item.created:
+            <span class="tok-keyword">if</span> state.get(key) != coin:
+                <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;undo output mismatch&#x27;</span>)
+            <span class="tok-keyword">del</span> state[key]
+        <span class="tok-keyword">for</span> key, coin <span class="tok-keyword">in</span> item.spent:
+            <span class="tok-keyword">if</span> key <span class="tok-keyword">in</span> state:
+                <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;undo overwrite&#x27;</span>)
+            state[key] = coin
+        names.remove(item.name)
+    <span class="tok-keyword">return</span> state, frozenset(names)
+
+
+<span class="tok-keyword">def</span> activate(active, candidate, authorize):
+    <span class="tok-string">&quot;&quot;&quot;Return new Active and a disconnect/connect event list; failure changes nothing.
+    Equal-work candidate leaves the current tip active (teaching tie rule only).
+    Memory copies provide API atomicity, NOT crash-safe database persistence.
+    &quot;&quot;&quot;</span>
+    candidate = tuple(candidate)
+    check_path(candidate)
+    <span class="tok-keyword">if</span> sum(b.work <span class="tok-keyword">for</span> b <span class="tok-keyword">in</span> candidate) &lt;= sum(b.work <span class="tok-keyword">for</span> b <span class="tok-keyword">in</span> active.path):
+        <span class="tok-keyword">return</span> active, ()
+    shared = <span class="tok-number">0</span>
+    <span class="tok-keyword">while</span> shared &lt; min(len(active.path),len(candidate)) <span class="tok-keyword">and</span> active.path[shared] == candidate[shared]:
+        shared += <span class="tok-number">1</span>
+    <span class="tok-comment"># Same fixture ID may not identify two different blocks.</span>
+    old = {b.name:b <span class="tok-keyword">for</span> b <span class="tok-keyword">in</span> active.path}
+    <span class="tok-keyword">if</span> any(b.name <span class="tok-keyword">in</span> old <span class="tok-keyword">and</span> b != old[b.name] <span class="tok-keyword">for</span> b <span class="tok-keyword">in</span> candidate):
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;block identifier collision in fixture&#x27;</span>)
+    state, seen, journal = dict(active.utxos), active.seen, []
+    <span class="tok-keyword">for</span> index <span class="tok-keyword">in</span> range(len(active.path)-<span class="tok-number">1</span>, shared-<span class="tok-number">1</span>, -<span class="tok-number">1</span>):
+        state, seen = disconnect(state,seen,active.undo[index])
+        journal.append((<span class="tok-string">&#x27;disconnect&#x27;</span>,active.path[index].name))
+    undos = list(active.undo[:shared])
+    <span class="tok-keyword">for</span> block <span class="tok-keyword">in</span> candidate[shared:]:
+        state, seen, undo = connect(state,seen,block,authorize)
+        undos.append(undo)
+        journal.append((<span class="tok-string">&#x27;connect&#x27;</span>,block.name))
+    <span class="tok-keyword">return</span> Active(candidate,state,seen,tuple(undos)), tuple(journal)
+
+
+<span class="tok-keyword">if</span> __name__ == <span class="tok-string">&#x27;__main__&#x27;</span>:
+    start=Active((),{(<span class="tok-string">&#x27;funding&#x27;</span>,<span class="tok-number">0</span>):Coin(<span class="tok-number">100</span>,<span class="tok-string">&#x27;Alice&#x27;</span>)},frozenset({<span class="tok-string">&#x27;funding&#x27;</span>}),())
+    paid=Transfer(<span class="tok-string">&#x27;payment&#x27;</span>,((<span class="tok-string">&#x27;funding&#x27;</span>,<span class="tok-number">0</span>),),(Coin(<span class="tok-number">90</span>,<span class="tok-string">&#x27;Merchant&#x27;</span>),))
+    conflict=Transfer(<span class="tok-string">&#x27;return&#x27;</span>,((<span class="tok-string">&#x27;funding&#x27;</span>,<span class="tok-number">0</span>),),(Coin(<span class="tok-number">90</span>,<span class="tok-string">&#x27;Alice&#x27;</span>),))
+    a=Block(<span class="tok-string">&#x27;A&#x27;</span>,<span class="tok-string">&#x27;root&#x27;</span>,<span class="tok-number">10</span>,(paid,));b=Block(<span class="tok-string">&#x27;B&#x27;</span>,<span class="tok-string">&#x27;root&#x27;</span>,<span class="tok-number">10</span>,(conflict,))
+    a2=Block(<span class="tok-string">&#x27;A2&#x27;</span>,<span class="tok-string">&#x27;A&#x27;</span>,<span class="tok-number">10</span>);b2=Block(<span class="tok-string">&#x27;B2&#x27;</span>,<span class="tok-string">&#x27;B&#x27;</span>,<span class="tok-number">10</span>);b3=Block(<span class="tok-string">&#x27;B3&#x27;</span>,<span class="tok-string">&#x27;B2&#x27;</span>,<span class="tok-number">10</span>)
+    <span class="tok-comment"># Fixture grants authorization for both alternatives. No real signatures.</span>
+    state,_=activate(start,(a,a2),<span class="tok-keyword">lambda</span> *_:<span class="tok-keyword">True</span>)
+    new,events=activate(state,(b,b2,b3),<span class="tok-keyword">lambda</span> *_:<span class="tok-keyword">True</span>)
+    print(<span class="tok-string">&#x27;Events:&#x27;</span>,events)
+    print(<span class="tok-string">&#x27;Old state:&#x27;</span>,state.utxos,<span class="tok-string">&#x27;New state:&#x27;</span>,new.utxos)
+</code></pre></figure><p class="code-caption">דוגמה 22.1. קוד מקורי לספר · מקור: <bdi dir="ltr">examples/python/reorg_lab.py</bdi></p>
+<p>בהפעלה, ענף A משלם לסוחר וענף B מחזיר ערך לאליס. שתי החלופות מורשות על ידי callback מדומה. תחילה פעיל A→A2, ובהמשך נבחר B→B2→B3. רשימת האירועים מדגימה ניתוק A2 לפני A וחיבור B לפני ילדיו. מצב A המקורי נשאר זמין באובייקט הישן; המצב החדש אינו מכיל את הפלט לסוחר.</p>
+<p>בבדיקות נוסף ענף בעל עבודה גדולה מאוד, אך עם קלט שאינו קיים. החיבור נכשל והמצב הפעיל הקודם אינו משתנה. בדיקה נוספת יוצרת עסקה וילד שלה באותו בלוק, ומוודאת שניתוק מחזיר בדיוק את המצב ואת קבוצת שמות העסקאות הקודמים. seen_names הוא כלל ייחוד לימודי מן הפרק הקודם, לא מימוש של החריגים ההיסטוריים של Bitcoin.</p>
+<p>המודל אינו מנסה לבחור אוטומטית את המועמד השני בטיבו אחרי כשל. שכבה מנהלת יכולה לתפוס את הכשל, לסמן את הענף ולנסות מועמד אחר. במימוש מלא נדרשים גם מנגנוני זמינות, אחסון והתאוששות. אורך הקוד הקצר נובע מגבול הניסוי, לא מהטענה שצומת Bitcoin הוא מילון ועוד תנאי if.</p>
+</section><section id="ch22-confirmations" data-terms="probabilistic-finality"><h2>22.10 אישורים: עומק בנתיב הנוכחי</h2>
+<p>עסקה שכלולה בגובה h, כאשר קצה הנתיב הפעיל בגובה H, מקבלת בדרך כלל H−h+1 אישורים. עצם הבלוק המכיל אותה הוא האישור הראשון. המספר מתאר עומק בנתיב שהצומת מאמץ; הוא אינו חותמת של ועדה שאסרה לעולם לשנות את הבחירה.</p>
+<p><a class="term" data-term="probabilistic-finality" href="../glossary.html#glossary-probabilistic-finality">סופיות הסתברותית</a> פירושה שהסיכון לשינוי היסטוריה יורד בתנאים מתאימים ככל שמצטברת עבודה אחריה, אך אין מעבר פשוט בנוסח &quot;באישור השישי ההסתברות נעשית אפס&quot;. עומק נחוץ הוא החלטת סיכון שתלויה בערך העסקה, ביכולת התוקף, במצב הרשת ובהשלכות החיצוניות של ביטול.</p>
+<p>הפרש בין בלוקים חשוב יותר מהמתנה שעיוורת למצב השרשרת. שישים דקות שבהן לא הגיע שום בלוק חדש אינן שישה אישורים. גם &quot;שישה בלוקים שמישהו שלח לי&quot; אינם שישה אישורים מהימנים אם הלקוח מבודד, אינו בודק עבודה או אינו יודע אם זו שרשרת תקפה.</p>
+<p>ה־Whitepaper מציג ניתוח הסתברותי לתוקף שמנסה להשיג את השרשרת. זהו מודל תחת הנחות, לא טבלת ביטוח לכל תשלום. בהמשך נפריד במפורש בין פיגור ידוע לבין המתנה לאישורים כאשר לתוקף עשויה להיות שרשרת פרטית שאיננו רואים. <a class="ref" href="#ch22-ref-bitcoin-whitepaper" aria-label="מקור 4">[4]</a></p>
+</section><section id="ch22-random-walk" data-terms=""><h2>22.11 מודל מתמטי: השגת פיגור ידוע</h2>
+<p>נבנה מודל מצומצם משלנו. נניח שהיעד קבוע, כל הבלוקים תורמים אותה עבודה, אין עיכובי רשת, ולתוקף חלק q מכוח הגיבוב בעוד שלשאר הכורים p=1−q. נגדיר d כפיגור הנוכחי במספר בלוקים, ונשאל מה ההסתברות להגיע אי פעם לשוויון מן הפיגור הזה. שוויון במודל הוא האירוע הנמדד, לא הבטחה לניצחון ברשת.</p>
+<p>נסמן את ההסתברות ב־f(d). בבלוק הבא התוקף מתקדם בהסתברות q והפיגור קטן באחד; האחרים מתקדמים בהסתברות p והפיגור גדל באחד. לכן f(d)=q·f(d−1)+p·f(d+1), עם תנאי f(0)=1. כאשר q&lt;p ובוחרים פתרון שהולך לאפס עם פיגור גדול, מתקבל f(d)=(q/p)<sup>d</sup>. ניתן להציב אותו במשוואה ולבדוק ששני האגפים שווים.</p>
+<p>לדוגמה, q=0.1 ו־p=0.9 נותנים f(1)=1/9, f(2)=1/81, ו־f(6)=1/531,441, בערך 0.000188%. אין לקרוא למספר האחרון &quot;הסיכון של שישה אישורים&quot;: הוא מניח שכעת ידוע לנו שהתוקף בפיגור שישה בלוקים. בזמן שהמתנו, התוקף יכול היה לכרות בסתר ולהיות בפיגור אחר.</p>
+<p>כאשר q≥p, ההסתברות להגיע לשוויון באופק זמן בלתי מוגבל במודל הזה היא 1. באופק סופי עדיין אין הבטחה לסיום בזמן מסוים. מימון, שינוי קצב, תגובת השוק וכללי פרסום אינם חלק מהמשוואה. גם תוחלת זמן יכולה להתנהג אחרת מהסתברות הגעה בסופו של דבר.</p>
+<p>מטרת המודל היא ללמד כיצד הנחה מתורגמת לתוצאה, וכיצד טעות בהגדרת d יוצרת הערכת ביטחון מטעה. ניתוח של אישורי סוחר דורש גם התפלגות של התקדמות התוקף בזמן ההמתנה ואסטרטגייתו, ולא רק הצבת מספר האישורים בחזקה.</p>
+<p>במאמר המקורי יש גם חישוב אחר מן ההסתברות <bdi dir="ltr">(q/p)^z</bdi> לפיגור שכבר ידוע. אם המקבל רואה <bdi dir="ltr">z</bdi> בלוקים ואינו יודע כמה בלוקים מצא התוקף בסתר, Satoshi מניח שמספרם מתפלג בקירוב פואסוני עם <bdi dir="ltr">λ=zq/p</bdi>. לכן הסתברות ההצלחה הממוצעת במודל היא <bdi dir="ltr">1−Σ(k=0..z) [e^(−λ)λ^k/k!]·[1−(q/p)^(z−k)]</bdi>, כאשר <bdi dir="ltr">q&lt;p</bdi>. האיבר בסוגריים הראשון הוא הסתברות שהתוקף מצא בדיוק <bdi dir="ltr">k</bdi> בלוקים; השני מפחית את הסיכוי שלא ישלים את הפער שנותר. זהו מודל פואסון של המאמר, לא ערבות אבטחה לכל תנאי רשת או אסטרטגיית תוקף. <a class="ref" href="#ch22-ref-bitcoin-whitepaper" aria-label="מקור 4">[4]</a></p>
+</section><section id="ch22-majority" data-terms="majority-attack"><h2>22.12 מתקפת רוב: כוח על סדר, לא על מפתחות</h2>
+<p><a class="term" data-term="majority-attack" href="../glossary.html#glossary-majority-attack">מתקפת רוב כוח גיבוב</a> היא מצב שבו תוקף יכול לייצר עבודה מתחרה בקצב שמאפשר לו להשפיע בצורה משמעותית על השרשרת הנבחרת. הביטוי &quot;51%&quot; הוא כינוי שימושי, אך סיכונים קיימים גם מתחת לסף, ומספר הצמתים או ה־IP אינו אחוז כוח הגיבוב.</p>
+<p>תוקף יכול לנסות לבנות ענף שאינו כולל תשלום שלו לסוחר, לפרסם אותו לאחר שקיבל תמורה חיצונית ולהחליף את ההיסטוריה. הוא יכול גם לצנזר עסקאות באמצעות השמטתן וניסיון להחליף בלוקים של אחרים שמכילים אותן. אלה פגיעות בסדר, בהתמדה ובהתקדמות של עסקאות.</p>
+<p>רוב גיבוב אינו מגלה מפתח פרטי של אדם אחר, אינו הופך חתימה פסולה לתקפה ואינו מאפשר לצומת שמקפיד על אותם כללים לקבל coinbase שמנפיקה מעבר לתקרה. כדי לשנות כללי תקפות צריך שינוי בתוכנה ובאימוץ הכללים, נושא שיידון בפרק הממשל. אין לערבב כוח על בחירה בין נתיבים תקפים עם סמכות להגדיר מחדש תקפות.</p>
+<p>גם תוקף חזק משלם על חומרה, אנרגיה ותפעול, ועלול לאבד הכנסות וערך כלכלי. אך &quot;זה יהיה יקר&quot; אינו הוכחה שלא יקרה: ייתכנו מניעים חיצוניים, חשיפה פיננסית אחרת או עלויות שונות בין שחקנים. ניתוח אבטחה צריך לנסח מה התוקף רוצה להשיג ומה מגביל אותו.</p>
+<p>גם מתחת לרוב עשויה להיות סטייה מתמריצי הפרוטוקול: Selfish Mining מסתיר בלוקים ומפרסם אותם בתזמון שנועד לגרום לעבודה של אחרים להתיישן. רווחיותו תלויה בחלק כוח החישוב, ביתרון הפצה ובהנחות המודל; לכן אין להסיק ממנו שכל כורה קטן יכול לכפות Reorg כרצונו. <a class="ref" href="#ch22-ref-selfish-mining-paper" aria-label="מקור 8">[8]</a></p><p>מקרי מבחן ברשתות אחרות מדגימים את האיום כשהעלות נמוכה יותר: תיעוד Ethereum Classic מונה מתקפות רוב ו־reorganizations ב־2020. זהו מידע על ETC, לא הוכחה שמתקפה זהה התרחשה ב־Bitcoin. <a class="ref" href="#ch22-ref-etc-history-attacks" aria-label="מקור 9">[9]</a></p>
+</section><section id="ch22-network-assumptions" data-terms="eclipse-attack"><h2>22.13 רשת, בידוד והנחות מחקריות</h2>
+<p>קושי חישובי אינו מועיל אם הצומת אינו רואה את המידע הרלוונטי. חלוקת רשת יכולה לגרום לקבוצות ישרות להמשיך על ענפים שונים. לאחר חיבור מחדש אחת ההיסטוריות עשויה להפסיד. הגדלת עומק בתוך קבוצה מבודדת אינה שקולה לקבלת מידע מן הרשת הרחבה.</p>
+<p><a class="term" data-term="eclipse-attack" href="../glossary.html#glossary-eclipse-attack">Eclipse Attack</a> מנסה לשלוט בתצפית הרשת של קורבן באמצעות חיבוריו לעמיתים. התוקף יכול לעכב או לסנן מידע גם בלי לשלוט ברוב כוח הגיבוב העולמי. המחקר של Heilman ועמיתיו בחן תקיפות כאלה על מימוש ותנאי תקופתו. הוא אינו הוכחה שאותה שיטה בדיוק מצליחה ללא שינוי בכל גרסה מודרנית. <a class="ref" href="#ch22-ref-eclipse-2015" aria-label="מקור 5">[5]</a></p>
+<p>מחקרי Bitcoin Backbone מפרידים תכונות כגון Common Prefix — הסכמה על חלק ישן מספיק מן הנתיב — לבין איכות השרשרת והתקדמותה. התוצאות תלויות במודל כוח התוקף ובסנכרון הרשת. לכן טענה ש־PoW &quot;פותר את כל בעיות ההסכמה&quot; בלי הנחות תקשורת אינה טענה מדעית מלאה. <a class="ref" href="#ch22-ref-bitcoin-backbone" aria-label="מקור 6">[6]</a></p>
+<p>אמצעי הגנה משלימים כוללים מגוון קשרים, ניהול כתובות, ניטור פערי זמן ועבודה ובדיקת הנתונים עצמאית. הם אינם יוצרים הבטחה מוחלטת. ללקוח קל ולצומת מלא יש גבולות תצפית ואימות שונים, ולכן שניהם עשויים להציג אותו מספר גובה בלי להחזיק אותה רמת ראיות.</p>
+</section><section id="ch22-fork-types" data-terms="soft-fork hard-fork"><h2>22.14 Fork של היסטוריה לעומת Fork של כללים</h2>
+<p>הסתעפות זמנית אינה בהכרח שינוי פרוטוקול. עד כה הנחנו שכל המשתתפים בודקים אותם כללים, אך ראו בלוקים שונים. <a class="term" data-term="soft-fork" href="../glossary.html#glossary-soft-fork">Soft Fork</a> ו־<a class="term" data-term="hard-fork" href="../glossary.html#glossary-hard-fork">Hard Fork</a> מתייחסים לשינוי קבוצת הדברים שנחשבים תקפים, ולא רק לשתי כותרות מתחרות.</p>
+<p>בתיאור מופשט, Soft Fork מצמצם את קבוצת הבלוקים המותרים: מה שהתוכנה החדשה מקבלת עדיין יכול להיראות תקף לתוכנה ישנה, אך הישנה אינה אוכפת את כל ההגבלות החדשות. Hard Fork יכול להתיר בלוקים שהתוכנה הישנה דוחה. תאימות קבוצות זו אינה אומרת ששדרוג מתבצע אוטומטית ללא תיאום, סיכונים או מחלוקות.</p>
+<p>פיצול מרץ 2013 שתיארנו בפרק ההיסטוריה מדגים גם אפשרות של אי־תאימות בין מימושים, ולא רק מחלוקת רעיונית על כללים. BIP50 מתעד את האירוע ואת ההשפעה של מגבלות מסד נתונים. זו תזכורת לכך שהתנהגות תוכנה בפועל יכולה להפוך להבדל בקבלה של בלוקים. <a class="ref" href="#ch22-ref-bip50" aria-label="מקור 7">[7]</a></p>
+<p>במחלוקת כללים, אין כלל chainwork שמכריח תוכנה לקבל בלוקים שהיא מסווגת כפסולים. ייתכנו מערכות נפרדות שממשיכות עם כללים שונים. את תפקיד המפתחים, הכורים, המפעילים והמשתמשים בקבלת שינויים ננתח בנפרד; לא נציג אף קבוצה ככפתור שליטה יחיד.</p>
+<p>SegWit ממחיש שינוי כללים שנלווה אליו ויכוח על <em>דרך ההפעלה</em>. BIP148 הגדיר הפעלה שהצמתים שבחרו בה היו דוחים בלוקים שאינם מאותתים ל־SegWit בתקופת ההפעלה. היכולת של כורים לאותת, של מפתחים לפרסם תוכנה ושל משתמשים לבחור כללים הן סמכויות שונות; מאירוע UASF אי אפשר להסיק שכל אחת מהקבוצות שולטת לבדה בקונצנזוס. <a class="ref" href="#ch22-ref-bip148" aria-label="מקור 10">[10]</a></p>
+</section><section id="ch22-exercises" data-terms=""><h2>22.15 תרגילים והשלכות על יישומים</h2>
+<ol>
+<li>שני צמתים ישרים מחזיקים קצוות שונים בעלי עבודה שווה. האם אחד בהכרח טועה בבדיקת חתימות? <strong>פתרון:</strong> לא; תצפיות וסדר הגעה יכולים להיות שונים.</li>
+<li>במעבדה החליפו את הענף החדש בענף שמייצר ערך יש מאין. ודאו שהכשל אינו משנה את המצב הפעיל. הסבירו מדוע העבודה הגדולה אינה מספיקה.</li>
+<li>עסקה וילד שלה באותו בלוק נותקו. מה סדר השחזור הנכון? <strong>פתרון:</strong> הילד לפני ההורה, כדי להשיב קודם את הפלט שההורה יצר.</li>
+<li>האם כל עסקה מבלוק שנותק חוזרת להיות תשלום ממתין? תנו דוגמה של קלט שנצרך בענף החדש.</li>
+<li>הסבירו את ההבדל בין &quot;לתוקף פיגור ידוע d=6&quot; לבין &quot;ראיתי שישה אישורים&quot;. איזו עובדה מוסתרת במקרה השני?</li>
+<li>תכננו רשומת הפקדה עם מזהה עסקה, outpoint, גובה, גיבוב בלוק וסטטוס. כיצד מעדכנים אותה בניתוק ובחיבור מחדש בלי לזכות פעמיים?</li>
+</ol>
+<p>המערכת אינה מבטיחה שאין אי־הסכמה זמנית; היא מספקת כללי בדיקה ובחירה עם הנחות שמאפשרות התכנסות. <a href="23-bitcoin-network.html">בפרק הבא</a> נראה כיצד הכותרות, העסקאות והבלוקים מגיעים לצומת, ומה מבדיל את המאגר המקומי שלו מן השרשרת המאומתת.</p>
+</section><section id="ch22-sources" data-terms=""><h2>מקורות והעמקה</h2><p>סקירת המקורות לפרק תועדה ב־18.10.2026; תאריך בדיקה מאוחר יותר מופיע ליד מקור שנוסף לאחר מכן. ההפניות תומכות בטענות הסמוכות להן; קטעי קוד חיצוניים מסומנים ומיוחסים בנפרד. יתר הדוגמאות, התרשימים והתרגילים מקוריים. אין בפרק נתוני שוק חיים.</p><ol><li id="ch22-ref-core30-chain"><a dir="auto" href="https://github.com/bitcoin/bitcoin/blob/v30.0/src/chain.cpp" rel="noreferrer">Bitcoin Core v30.0 — src/chain.cpp</a><span class="source-note">Bitcoin Core contributors · v30.0 · נבדק: 2026-10-18</span><span class="source-note">GetBlockProof וחישוב תרומת עבודה. תג ייחוס, לא טענה לגרסה האחרונה. מקור ברישיון MIT; קוד המעבדה מקורי.</span></li><li id="ch22-ref-core30-undo"><a dir="auto" href="https://github.com/bitcoin/bitcoin/blob/v30.0/src/undo.h" rel="noreferrer">Bitcoin Core v30.0 — src/undo.h</a><span class="source-note">Bitcoin Core contributors · v30.0 · נבדק: 2026-10-18</span><span class="source-note">CTxUndo ו־CBlockUndo: הפלטים הנצרכים והמטא־דאטה לשחזור. תג ייחוס, לא טענה לגרסה האחרונה.</span></li><li id="ch22-ref-core30-validation"><a dir="auto" href="https://github.com/bitcoin/bitcoin/blob/v30.0/src/validation.cpp" rel="noreferrer">Bitcoin Core v30.0 — Validation and chain activation</a><span class="source-note">Bitcoin Core contributors · v30.0 (fixed reference tag) · נבדק: 2026-10-18</span><span class="source-note">מסלולי mempool וחיבור בלוק, בחירת מועמדים, ענפים פסולים ו־reorg. סקירה נקודתית, לא ביקורת קוד מלאה. גרסת ייחוס קבועה, לא טענה לגרסה האחרונה. קוד המעבדות מקורי לספר.</span></li><li id="ch22-ref-bitcoin-whitepaper"><a dir="auto" href="https://bitcoin.org/bitcoin.pdf" rel="noreferrer">Bitcoin: A Peer-to-Peer Electronic Cash System</a><span class="source-note">Satoshi Nakamoto · 2008 · נבדק: 2026-10-18</span><span class="source-note">בפרק 3: התקציר וסעיפים 1–2, בעיית ההוצאה הכפולה ומגבלות חתימות בלבד. המאמר אינו משמש מפרט עדכני של Bitcoin Core.</span></li><li id="ch22-ref-eclipse-2015"><a dir="auto" href="https://www.usenix.org/conference/usenixsecurity15/technical-sessions/presentation/heilman" rel="noreferrer">Eclipse Attacks on Bitcoin’s Peer-to-Peer Network</a><span class="source-note">Ethan Heilman et al. · 2015 · נבדק: 2026-10-18</span><span class="source-note">עמוד המחקר והצגת מודל האיום; אין טענה לשחזור המתקפה בגרסה מודרנית.</span></li><li id="ch22-ref-bitcoin-backbone"><a dir="auto" href="https://eprint.iacr.org/2014/765" rel="noreferrer">The Bitcoin Backbone Protocol: Analysis and Applications</a><span class="source-note">Juan Garay, Aggelos Kiayias, Nikos Leonardos · 2014; revised 2020 · נבדק: 2026-10-18</span><span class="source-note">נקרא תקציר ומטא־דאטה: Common Prefix והנחות כוח/סנכרון. אין טענה שנבדקו הוכחות המאמר המלא.</span></li><li id="ch22-ref-bip50"><a dir="auto" href="https://bips.dev/50/" rel="noreferrer">BIP 50: March 2013 Chain Fork Post-Mortem</a><span class="source-note">Bitcoin Improvement Proposals · 2013 · נבדק: 2026-10-30</span><span class="source-note"></span></li><li id="ch22-ref-selfish-mining-paper"><a dir="auto" href="https://arxiv.org/abs/1311.0243" rel="noreferrer">Majority is not Enough: Bitcoin Mining is Vulnerable</a><span class="source-note">Ittay Eyal &amp; Emin Gün Sirer · 2014 · נבדק: 2026-10-30</span><span class="source-note"></span></li><li id="ch22-ref-etc-history-attacks"><a dir="auto" href="https://ethereumclassic.org/knowledge/history/" rel="noreferrer">Classic History</a><span class="source-note">Ethereum Classic · 2022 · נבדק: 2026-10-30</span><span class="source-note">תיעוד של הפרויקט עצמו; אין להסיק ממנו שיעור תקיפה ברשת Bitcoin.</span></li><li id="ch22-ref-bip148"><a dir="auto" href="https://bips.dev/148/" rel="noreferrer">BIP 148: Mandatory activation of segwit deployment</a><span class="source-note">Bitcoin Improvement Proposals · 2017 · נבדק: 2026-10-30</span><span class="source-note"></span></li></ol></section></div><aside class="rail"><details open><summary>בפרק הזה</summary><ol><li><a href="#ch22-agreement">22.1 על מה בדיוק מסכימים?</a></li><li><a href="#ch22-fork-choice">22.2 בחירת שרשרת תקפה עם עבודה מצטברת</a></li><li><a href="#ch22-natural-fork">22.3 כיצד נוצר Fork בלי שאיש פעל בזדון?</a></li><li><a href="#ch22-common-ancestor">22.4 מוצאים את האב המשותף</a></li><li><a href="#ch22-undo">22.5 Undo: המידע שהפעולה קדימה מחקה</a></li><li><a href="#ch22-reorganization">22.6 מעבר מצב: מנתקים אחורה, מחברים קדימה</a></li><li><a href="#ch22-atomicity">22.7 מה קורה אם הענף החדש מתגלה כפסול?</a></li><li><a href="#ch22-mempool-return">22.8 האם כל עסקה מבלוק שנותק חוזרת ל־Mempool?</a></li><li><a href="#ch22-lab">22.9 מעבדה: תשלום שמוחלף בענף אחר</a></li><li><a href="#ch22-confirmations">22.10 אישורים: עומק בנתיב הנוכחי</a></li><li><a href="#ch22-random-walk">22.11 מודל מתמטי: השגת פיגור ידוע</a></li><li><a href="#ch22-majority">22.12 מתקפת רוב: כוח על סדר, לא על מפתחות</a></li><li><a href="#ch22-network-assumptions">22.13 רשת, בידוד והנחות מחקריות</a></li><li><a href="#ch22-fork-types">22.14 Fork של היסטוריה לעומת Fork של כללים</a></li><li><a href="#ch22-exercises">22.15 תרגילים והשלכות על יישומים</a></li><li><a href="#ch22-sources">מקורות והעמקה</a></li></ol></details><div class="notes live"></div></aside></div><footer class="cfoot"><button class="done" data-complete="22" aria-pressed="false">לסמן שקראתי</button><a class="next" href="23-bitcoin-network.html"><small>הפרק הבא</small>רשת Bitcoin וה־Mempool</a><a class="prev" href="21-blocks-pow.html">הפרק הקודם: בלוקים ו־Proof of Work</a></footer></article><script type="application/json" id="terms">{"fork-choice": {"h": "בחירת ענף", "e": "Fork Choice", "d": "כלל לבחירה בין היסטוריות מתחרות; ב־Bitcoin בוחנים עבודה מצטברת של נתיבים תקפים."}, "stale-block": {"h": "בלוק מחוץ לענף הפעיל", "e": "Stale Block", "d": "בלוק שיכול להיות תקף ביחס להורהו אך אינו חלק מהשרשרת הפעילה הנבחרת."}, "common-ancestor": {"h": "אב משותף", "e": "Common Ancestor", "d": "בלוק ששני נתיבים עוברים דרכו; האב המשותף האחרון הוא נקודת התחלת החלפת ענפים."}, "undo-data": {"h": "נתוני שחזור", "e": "Undo Data", "d": "נתונים שנשמרים כדי להפוך מעבר מצב, לרבות הפלטים שנצרכו והמטא־דאטה שלהם."}, "reorganization": {"h": "ארגון שרשרת מחדש", "e": "Reorganization", "d": "החלפת חלק מהענף הפעיל בענף אחר והחלת שינויי המצב המתאימים."}, "probabilistic-finality": {"h": "סופיות הסתברותית", "e": "Probabilistic Finality", "d": "התבססות הדרגתית של היסטוריה תחת הנחות אבטחה, ללא סף אישורים שמבטיח סיכון אפס."}, "majority-attack": {"h": "מתקפת רוב כוח גיבוב", "e": "Majority Hashpower Attack", "d": "תקיפה שמנצלת כוח יצירת עבודה לשינוי סדר או לצנזורה; אינה מאפשרת זיוף חתימות של אחרים."}, "eclipse-attack": {"h": "מתקפת בידוד רשת", "e": "Eclipse Attack", "d": "ניסיון לשלוט בתצפיתו של צומת באמצעות חיבוריו לעמיתים, גם בלי רוב כוח גיבוב עולמי."}, "soft-fork": {"h": "פיצול כללים מצמצם", "e": "Soft Fork", "d": "שינוי שבו הקבוצה החדשה של בלוקים תקפים מצומצמת ביחס לכללים הישנים, בהקשר המוגדר."}, "hard-fork": {"h": "פיצול כללים מרחיב או לא תואם", "e": "Hard Fork", "d": "שינוי כללים שעלול להתיר בלוקים שתוכנה ישנה תדחה; נבדל מהסתעפות זמנית בין כורים."}}</script></main>
+<dialog id="menu" aria-label="כל הפרקים"></dialog>
+<dialog id="search" aria-label="חיפוש"><form method="dialog"><label class="sr" for="q">חיפוש בספר</label><input id="q" type="search" placeholder="מושג, ביטוי או שם" autocomplete="off"><button>סגירה</button></form><div class="hits" aria-live="polite"></div></dialog>
+<div class="toast" role="status"></div><div class="pop" hidden></div><script src="../assets/chapters.js" defer></script><script src="../assets/app.js" defer></script></body></html>

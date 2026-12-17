@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl" data-root="../"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>עסקאות ו־UTXO | הנדסת מערכות קריפטו</title><meta name="description" content="ממודל הפלטים אל הבתים: סכומים, עמלות, סריאליזציה, מזהים, witness ונעילות זמן."><meta property="og:title" content="עסקאות ו־UTXO | הנדסת מערכות קריפטו"><meta property="og:description" content="ממודל הפלטים אל הבתים: סכומים, עמלות, סריאליזציה, מזהים, witness ונעילות זמן."><meta name="theme-color" content="#1a1846"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%231a1846' d='M0 0h32v32H0z'/%3E%3Cpath fill='%238f9bff' d='M5 5h6v6H5zM21 5h6v6h-6zM13 13h6v6h-6zM5 21h6v6H5z'/%3E%3Cpath fill='%23ffd23f' d='M13 5h6v6h-6zM21 21h6v6h-6z'/%3E%3C/svg%3E"><link rel="stylesheet" href="../assets/style.css">
+<script>try{if(localStorage.getItem('ce:sheet')==='dark')document.documentElement.dataset.sheet='dark'}catch(e){}</script></head>
+<body data-view="chapter"><a class="skip" href="#main">דילוג לתוכן</a>
+<header class="top"><a class="brand" href="../index.html">הנדסת מערכות קריפטו</a><span class="now"></span><nav><a href="../glossary.html">מילון</a><button data-open="menu">כל הפרקים</button><button data-open="search" aria-keyshortcuts="Control+K Meta+K">חיפוש</button></nav><div class="progress"></div></header>
+<main id="main"><article id="chapter" data-chapter="18"><header class="chead"><p class="part">פרק 18, Bitcoin ברמת הפרוטוקול</p><h1>עסקאות ו־UTXO</h1><p class="lead">ממודל הפלטים אל הבתים: סכומים, עמלות, סריאליזציה, מזהים, witness ונעילות זמן.</p>
+<div class="brief"><div><h2>בסיום הפרק תוכלו</h2><ul><li>לפרק עסקה לקלטים, פלטים וסכומים</li><li>לחשב עמלה ועודף ממקורות הקלטים</li><li>לפענח CompactSize ופורמטי עסקה ולחשב מזהים</li><li>להבחין בין פענוח, הרשאה וכללי הקשר</li></ul></div><div><h2>לפני שמתחילים</h2><p><a href="04-bytes.html">4. מביטים להודעות פרוטוקול</a><a href="10-hashes.html">10. פונקציות Hash ו־Commitments</a><a href="12-signatures.html">12. מפתחות וחתימות דיגיטליות</a><a href="17-bitcoin-map.html">17. מפת המערכת</a></p><p class="facts">18 דקות קריאה. טיוטה ערוכה, מהדורה 0.1. סקירת מקורות: 18.10.2026.</p></div></div></header><div class="body"><div class="txt sheet"><section id="ch18-model" data-terms="transaction-input transaction-output"><h2>18.1 עסקה צורכת פלטים ויוצרת פלטים</h2>
+<p>עסקת Bitcoin רגילה היא הוראה לצרוך פלטים קודמים וליצור פלטים חדשים תחת תנאי הוצאה מוגדרים. אין בה בהכרח שדה &quot;שולח&quot;, שדה &quot;מקבל&quot; או &quot;יתרה חדשה&quot;. אלה מושגים שהארנק או שירות ניתוח מסיקים מן המבנה ומן המידע שברשותם. כדי לקרוא עסקה צריך להתחיל מהפניות ומפלטים, ולא מהתצוגה בסייר.</p>
+<p><a class="term" data-term="transaction-input" href="../glossary.html#glossary-transaction-input">קלט עסקה</a>, input, מצביע על פלט קודם ומספק נתונים הדרושים למסלול ההוצאה. <a class="term" data-term="transaction-output" href="../glossary.html#glossary-transaction-output">פלט עסקה</a>, output, כולל סכום ותוכנית תנאים להוצאה עתידית. פלט חדש אינו מעדכן חשבון בשם מסוים: הוא יוצר אובייקט חדש שאפשר יהיה להפנות אליו בעסקה מאוחרת.</p>
+<p>המודל דומה לצריכת שטרות שלמים וקבלת שטרות חדשים, אבל האנלוגיה אינה מדויקת לגמרי. לפלט אין עריך קבוע מראש, והוא עשוי לדרוש כמה חתימות או תנאי זמן. בנוסף, &quot;בעלות&quot; משפטית אינה שדה בפרוטוקול. הדבר שהצומת בודק הוא עמידה בתנאי ההוצאה ובהקשר.</p>
+<p>נפריד לאורך הפרק בין עסקה רגילה לבין coinbase, שמופיעה בתחילת בלוק ונושאת את תגמולו. ל־coinbase אין קלט רגיל שמצביע על מטבע קודם, ולכן נוסחת שימור הערך של עסקאות רגילות אינה מתארת אותה. כללי ההנפקה המיוחדים יפורטו בפרק הבלוקים.</p>
+</section><section id="ch18-outpoint" data-terms=""><h2>18.2 Outpoint: זיהוי של פלט מסוים</h2>
+<p>Outpoint הוא הזוג <bdi dir="ltr">(txid,vout)</bdi>: מזהה העסקה היוצרת ואינדקס הפלט בתוכה. האינדקס מתחיל ב־0. עסקה עם שלושה פלטים יוצרת הפניות אפשריות באינדקסים 0, 1 ו־2. מזהה העסקה לבדו אינו אומר איזה מהם נצרך.</p>
+<p>בסריאליזציה, ההפניה תופסת 32 בתי גיבוב וארבעה בתי אינדקס. כאשר מעתיקים txid מתצוגת hex אל השדה הבינרי, צריך להמיר את סדר הבתים לפי מוסכמת התצוגה. האינדקס עצמו הוא שלם little-endian. שתי הפעולות אינן אותה פעולה: היפוך תצוגת גיבוב ופענוח שלם הן מוסכמות נפרדות.</p>
+<p>נניח שיש שני פלטים זהים בסכום ובתנאים באותה עסקה. האינדקס מבחין ביניהם. לכן מפתח מילון UTXO אינו יכול להיות רק סכום, כתובת או scriptPubKey. שימוש במפתח שאינו מזהה פלט חד־משמעית עלול לגרום למחיקה של הפלט הלא נכון או לספירה כפולה.</p>
+<p>במימוש COutPoint בגרסת הייחוס, ההפניה נשמרת עם מזהה עסקה ומספר פלט; CTxIn מוסיפה לה נתוני הוצאה ו־sequence. הפרדה זו מופיעה גם במקודד הלימודי. אין צורך להכניס לתוך הקלט עותק מלא של העסקה הקודמת כדי לזהות את הפלט, אבל המאמת חייב להשיג את הנתונים הדרושים עליו. <a class="ref" href="#ch18-ref-core30-transaction" aria-label="מקור 1">[1]</a></p>
+<p><strong>מבט בקוד המקור.</strong> ב־Bitcoin Core v30.0, ההפניה לפלט מיוצגת בשני שדות רצופים של <code>COutPoint</code>. זהו תיאור של הטיפוס בזיכרון; סדר הבתים על החוט נקבע על ידי הוראת הסריאליזציה של המחלקה, ולא על ידי פריסת הזיכרון של C++. <a class="ref" href="#ch18-ref-core30-transaction" aria-label="מקור 1">[1]</a></p>
+<figure class="code-block source-excerpt"><div class="code-header"><span>Bitcoin Core · src/primitives/transaction.h · קטע מקור מצוטט</span><button type="button" data-copy aria-label="העתקת הקוד">להעתיק</button></div><pre><code class="language-cpp">public:
+    Txid hash;
+    <span class="tok-keyword">uint32_t</span> n;</code></pre><figcaption class="code-caption">קוד חיצוני מתוך <a href="https://github.com/bitcoin/bitcoin/blob/v30.0/src/primitives/transaction.h#L27-L29" rel="noreferrer">Bitcoin Core · src/primitives/transaction.h</a> · v30.0 · שורות 27–29 · MIT. הקטע חלקי ואינו מימוש עצמאי.</figcaption></figure>
+<p><code>hash</code> מזהה את העסקה שיצרה את הפלט, ו־<code>n</code> הוא אינדקס הפלט בתוכה. לכן אותה עסקה יכולה להעמיד כמה UTXO שונים. הקטע לבדו אינו בודק אם הפלט קיים או טרם נוצל; לשם כך צריך מבט על מצב ה־UTXO.</p>
+</section><section id="ch18-satoshis" data-terms="satoshi-unit"><h2>18.3 סכומים שלמים ויחידות</h2>
+<p><a class="term" data-term="satoshi-unit" href="../glossary.html#glossary-satoshi-unit">סאטושי</a> הוא היחידה הבסיסית של סכומי Bitcoin בשרשרת: <bdi dir="ltr">1 BTC=100,000,000 satoshis</bdi>. סכום פלט מקודד בשמונה בתים ומפורש בייצוג השדה כשלם חתום בן 64 ביטים. כללי התקפות דוחים סכומים שליליים או מחוץ לטווח המותר; היכולת לייצג מספר אינה הופכת אותו לסכום חוקי.</p>
+<p>למשל 9,000 סאטושי הם 0.00009000 BTC. ב־hex המספר הוא 0x2328, ובשמונה בתים little-endian הוא <bdi dir="ltr">28 23 00 00 00 00 00 00</bdi>. אין נקודה עשרונית בזרם הבתים, ואין צורך בטיפוס float כדי לייצג את הסכום.</p>
+<p>ממשק משתמש עשוי לקבל מחרוזת עשרונית ולהמיר אותה ליחידות שלמות. עליו להגדיר טיפול ביותר משמונה ספרות אחרי הנקודה, בעיגול, בסימנים ובהפרדת אלפים. המרה דרך float יכולה לאבד דיוק עוד לפני שהעסקה נבנתה. גם אם Python משתמשת בשלמים בגודל משתנה, הפרוטוקול דורש טווח מוגדר.</p>
+<p>הבדיקות בקוד Core כוללות טווח לכל פלט וגם לסכום המצטבר. בדיקת כל איבר בלבד אינה מספיקה במימוש שבו הסכום יכול לגלוש או לחרוג מגבול המערכת. מנגד, פלט בסכום אפס אינו פסול אוטומטית רק מפני שערכו אפס; תנאים אחרים ומדיניות הפצה עדיין יכולים להיות רלוונטיים. <a class="ref" href="#ch18-ref-core30-tx-check" aria-label="מקור 2">[2]</a></p>
+</section><section id="ch18-fee" data-terms="transaction-fee change-output"><h2>18.4 העמלה היא ההפרש, לא שדה נפרד</h2>
+<p>בעסקה רגילה, <a class="term" data-term="transaction-fee" href="../glossary.html#glossary-transaction-fee">עמלת העסקה</a> מחושבת כסכום ערכי הפלטים שנצרכים פחות סכום הפלטים החדשים. סכומי הקלטים מגיעים מן הפלטים הקודמים, לא מטענה של המוציא. זו אחת הסיבות שאי אפשר לחשב עמלה מתוך בתי העסקה בלבד בלי מידע על מקורותיה.</p>
+<div class="formula" role="math" aria-label="עמלת עסקה רגילה">fee = Σ value(previous outputs) − Σ value(new outputs)</div>
+<p>נניח שהארנק בוחר פלט של 70,000 ופלט של 40,000. סך הקלטים הוא 110,000. הוא יוצר 60,000 לאורי ו־48,500 לדנה, והעמלה היא 1,500. אין פלט שלישי שחייב להפנות את 1,500 הסאטושי לכתובת הכורה. הכורה רשאי לתבוע עמלות דרך עסקת ה־coinbase של הבלוק, במסגרת מגבלת התגמול.</p>
+<p><a class="term" data-term="change-output" href="../glossary.html#glossary-change-output">פלט עודף</a> הוא פלט שהארנק יוצר כדי להחזיר שליטה בערך שנותר. הפרוטוקול אינו מסמן אותו כעודף. אם הארנק שכח ליצור אותו, ההפרש עשוי להפוך לעמלה גדולה; הצומת אינו מכיר את כוונת המשתמש ולא יחזיר אוטומטית &quot;שארית&quot;.</p>
+<p>אם סכום הפלטים החדשים גדול מסכום הקודמים, העסקה הרגילה אינה תקפה. אם הוא קטן, ההפרש אינו הוכחה שהעסקה תיכלל בקרוב. שיקולי בחירת עסקאות קשורים גם לגודל, לתלויות, למגבלות ולמדיניות. אין בפרק מחיר עמלה מומלץ או נתון שוק חי. בדיקת ההפרש מופיעה ב־CheckTxInputs. <a class="ref" href="#ch18-ref-core30-tx-verify" aria-label="מקור 3">[3]</a></p>
+<p>אין גם מיפוי מחייב של &quot;איזה סאטושי מקלט מסוים הלך לפלט מסוים&quot; ברמת האימות הרגילה. המערכת בודקת סכומים ותנאים. שירותי ניתוח עשויים להוסיף מוסכמות או השערות על זרימת ערך, אך יש להבדיל בינן לבין כלל שהצומת אוכף.</p>
+
+<div class="teaching-lab" data-utxo-lab aria-label="בחירת פלטים לתשלום">
+<p><strong>מעבדת UTXO:</strong> בחרו פלטים וסכום תשלום. העמלה קבועה לצורך ההמחשה ואינה המלצת שוק; אין כאן בדיקת חתימות או שידור עסקה.</p>
+<div class="lab-controls">
+<label class="utxo-choice"><input type="checkbox" data-utxo-index="0" checked>פלט A: ‏70,000 סאטושי</label>
+<label class="utxo-choice"><input type="checkbox" data-utxo-index="1" checked>פלט B: ‏40,000 סאטושי</label>
+<label class="utxo-choice"><input type="checkbox" data-utxo-index="2">פלט C: ‏25,000 סאטושי</label>
+<label>תשלום בסאטושי <input type="number" data-payment value="60000" min="1" max="135000" step="1"></label>
+</div><output aria-live="polite">A ו־B מספקים 110,000; אחרי תשלום 60,000 ועמלה 1,500 נשאר עודף 48,500.</output>
+<p>דוגמה קבועה לקריאה ולהדפסה: בחירת A בלבד לתשלום 60,000 נותנת עודף 8,500 לאחר עמלה 1,500. הפלט הישן של 70,000 נצרך כולו; העודף הוא פלט חדש.</p>
+</div>
+</section><section id="ch18-scripts" data-terms="script-pubkey script-sig transaction-witness"><h2>18.5 שלושה שדות שחשוב לא לבלבל</h2>
+<p><a class="term" data-term="script-pubkey" href="../glossary.html#glossary-script-pubkey">scriptPubKey</a> הוא תוכנית התנאים של פלט. השם היסטורי ואינו אומר שהשדה מכיל תמיד מפתח ציבורי גלוי יחיד. הוא עשוי לקשור גיבוב, תוכנית witness או מבנה אחר שהכללים יודעים לפרש. כתובת היא דרך להצגת מידע שמאפשר לבנות תנאים מסוימים; היא אינה שדה חובה בתוך עסקה.</p>
+<p><a class="term" data-term="script-sig" href="../glossary.html#glossary-script-sig">scriptSig</a> הוא שדה בתים בקלט. בחלק ממסלולי ההוצאה הוא מספק חתימות ונתונים לתוכנית ההוצאה, ובאחרים הוא ריק או מכיל מידע אחר. עסקת coinbase משתמשת בשדה הקלט שלה באופן מיוחד. לכן parser אינו יכול לקבוע שכל scriptSig הוא פשוט חתימת ECDSA אחת.</p>
+<p><a class="term" data-term="transaction-witness" href="../glossary.html#glossary-transaction-witness">Witness</a> הוא מבנה נוסף של נתוני קלט, שמקודד כרשימת פריטי בתים לכל input כאשר משתמשים בסריאליזציה המורחבת. הוא עשוי להכיל חתימה, מפתח או נתונים אחרים לפי סוג ההוצאה. Witness אינו שפה חדשה שמחליפה תמיד את Script; תפקידו תלוי בתוכנית ובגרסה הרלוונטיות.</p>
+<p>בפרק הזה נקרא את השדות כמחרוזות בתים ונשמור אותם ללא שינוי. פרק 19 ילמד את פירוש התוכניות, ופרק 20 את יצירת מסר החתימה. זו הפרדה מכוונת: אפשר לפענח מבנה של עסקה בלי לדעת עדיין אם ההרשאה שלה תקינה, ואפשר להחזיר אותו לבתים בלי לאשר הוצאה.</p>
+</section><section id="ch18-compact" data-terms="compactsize"><h2>18.6 CompactSize: מספר קטן, קידוד קצר</h2>
+<p><a class="term" data-term="compactsize" href="../glossary.html#glossary-compactsize">CompactSize</a> הוא קידוד למספרים לא־שליליים המשמש בין היתר לספירת קלטים ופלטים ולאורכי שדות. אם המספר קטן מ־253, הוא נכתב בבית אחד. אחרת בית קידומת קובע כמה בתים נוספים יבואו. השלמים הנוספים מקודדים ב־little-endian.</p>
+<div class="scroll" tabindex="0"><table><thead><tr><th>תחום</th><th>קידוד</th><th>דוגמה</th></tr></thead><tbody>
+<tr><td><bdi dir="ltr">0–252</bdi></td><td>בית הערך</td><td><bdi dir="ltr">252 → fc</bdi></td></tr>
+<tr><td><bdi dir="ltr">253–65,535</bdi></td><td>fd ואז שני בתים</td><td><bdi dir="ltr">253 → fd fd 00</bdi></td></tr>
+<tr><td><bdi dir="ltr">65,536–2³²−1</bdi></td><td>fe ואז ארבעה בתים</td><td><bdi dir="ltr">65,536 → fe 00 00 01 00</bdi></td></tr>
+<tr><td>2³²–2⁶⁴−1</td><td>ff ואז שמונה בתים</td><td><bdi dir="ltr">2³² → ff 00 00 00 00 01 00 00 00</bdi></td></tr>
+</tbody></table></div>
+<p>הקידוד נדרש להיות מינימלי. למשל <bdi dir="ltr">fd fc 00</bdi> אינו דרך תקינה לכתוב 252, מפני שהיה אפשר להשתמש בבית fc בלבד. המקודד והמפענח חייבים להסכים על הכלל; אחרת אובייקט אחד עשוי לקבל כמה ייצוגים ובכך גם מזהים שונים.</p>
+<p>אל תבלבלו CompactSize עם כל מנגנון שנקרא varint. ב־Bitcoin Core קיימים גם קידודים אחרים של מספרים באורך משתנה, לרבות קידוד המשמש במבני אחסון. בחירת פונקציה לפי המילה &quot;משתנה&quot; בלבד אינה מספיקה. יש לקרוא את פורמט השדה ואת הקריאה הספציפית בקוד. <a class="ref" href="#ch18-ref-core30-serialize" aria-label="מקור 4">[4]</a></p>
+<p>מספר שניתן לפענח אינו בהכרח אורך שמותר להקצות. אם הקלט טוען למיליארדי פריטים אך מכיל כמה בתים בלבד, parser צריך לדחות לפני הקצאה או לולאה מופרזת. במעבדה נגדיר גבולות קטנים ומפורשים לצורך בטיחות התרגיל. לא נציג אותם כמגבלות קונצנזוס של Bitcoin.</p>
+</section><section id="ch18-base-format" data-terms=""><h2>18.7 הסריאליזציה הבסיסית</h2>
+<p>המבנה הבסיסי מתחיל בגרסה בת ארבעה בתים, אחריה מספר קלטים ב־CompactSize, כל הקלטים, מספר פלטים ב־CompactSize, כל הפלטים ולבסוף nLockTime בן ארבעה בתים. הגרסה היא שדה פרוטוקול, לא גרסת תוכנת הארנק ולא מספר הפרק בספר.</p>
+<div class="scroll" tabindex="0"><table><thead><tr><th>אובייקט</th><th>שדות בסדר הופעה</th></tr></thead><tbody>
+<tr><td>Input</td><td>גיבוב עסקה קודמת: 32 בתים; אינדקס: 4; אורך scriptSig: ‏CompactSize; בתי scriptSig; ‏nSequence: ‏4</td></tr>
+<tr><td>Output</td><td>סכום: 8 בתים; אורך scriptPubKey: ‏CompactSize; בתי scriptPubKey</td></tr>
+<tr><td>מעטפת עסקה</td><td>גרסה, ספירת inputs, רשימת inputs, ספירת outputs, רשימת outputs, ‏nLockTime</td></tr>
+</tbody></table></div>
+<p>אורך script אינו כולל את הבתים שמקודדים את האורך עצמו. ספירת inputs היא מספר רשומות, לא מספר בתים. בלבול בין שתי המשמעויות יכול לגרום למפענח לצאת מסנכרון ולפרש את תחילת הסכום כאילו הייתה סוף הסקריפט.</p>
+<p>נגדיר עסקה מלאכותית עם קלט אחד, scriptSig ריק ופלט אחד שסקריפטו בן בית אחד. הגודל הבסיסי הוא <bdi dir="ltr">4+1+(32+4+1+0+4)+1+(8+1+1)+4=61</bdi> בתים. הסכום בפלט אינו משנה את האורך כל עוד הוא מקודד באותם שמונה בתים. הסקריפט והחתימה עשויים לשנות אותו.</p>
+<p>הדוגמה משתמשת בגיבוב קודם של 32 בתי 11 ובסקריפט 51. אלה נתוני תרגיל; אין טענה שקיים פלט כזה בשרשרת או שהקלט מורשה להוציאו. הבית 51 יקבל משמעות כשנלמד Script, אך ה־parser כאן רק שומר אותו.</p>
+
+<p>אפשר לקרוא את דוגמת 61 הבתים לפי ההיסטים הבאים. כל היסט מציין את הבית הראשון של השדה, החל מ־0. הטבלה מאפשרת לבדוק את המקודד בלי להניח שהוא פועל נכון.</p>
+<div class="scroll" tabindex="0"><table><thead><tr><th>היסט</th><th>בתים</th><th>משמעות</th></tr></thead><tbody>
+<tr><td>0</td><td><bdi dir="ltr">02 00 00 00</bdi></td><td>גרסה 2</td></tr>
+<tr><td>4</td><td>01</td><td>קלט אחד</td></tr>
+<tr><td>5</td><td>11 חוזר 32 פעמים</td><td>גיבוב קודם, בסדר בינרי</td></tr>
+<tr><td>37</td><td><bdi dir="ltr">00 00 00 00</bdi></td><td>אינדקס פלט 0</td></tr>
+<tr><td>41</td><td>00</td><td>אורך scriptSig אפס</td></tr>
+<tr><td>42</td><td><bdi dir="ltr">ff ff ff ff</bdi></td><td>sequence סופי</td></tr>
+<tr><td>46</td><td>01</td><td>פלט אחד</td></tr>
+<tr><td>47</td><td><bdi dir="ltr">28 23 00 00 00 00 00 00</bdi></td><td>9,000 סאטושי</td></tr>
+<tr><td>55</td><td>01</td><td>אורך תוכנית הפלט</td></tr>
+<tr><td>56</td><td>51</td><td>בית התוכנית</td></tr>
+<tr><td>57</td><td><bdi dir="ltr">00 00 00 00</bdi></td><td>locktime אפס</td></tr>
+</tbody></table></div>
+<p>בפורמט המורחב של אותה דוגמה, marker ו־flag מוסיפים שני בתים אחרי הגרסה, ולכן השדות שאחריה זזים בשניים. ששת בתי ה־witness נכנסים לפני locktime; הוא מתחיל אז בהיסט 65. אין לשמור היסטים קבועים כאלה למפענח כללי: מספר הקלטים, אורכי התוכניות ורשימות העדות משתנים בין עסקאות.</p>
+</section><section id="ch18-witness-format" data-terms=""><h2>18.8 הסריאליזציה המורחבת וגבולות witness</h2>
+<p>בפורמט המורחב, אחרי הגרסה מופיעים marker=00 ו־flag=01, ואז רשימות הקלטים והפלטים. אחרי הפלטים ולפני nLockTime מופיעים נתוני witness עבור כל קלט לפי סדרו. לכל קלט כותבים מספר פריטים ב־CompactSize, ולכל פריט אורך ותוכן. המבנה וההתחייבויות הנוספות מוגדרים ב־BIP141. <a class="ref" href="#ch18-ref-bip141" aria-label="מקור 5">[5]</a></p>
+<p>ניקח את העסקה בת 61 הבתים ונוסיף לקלט שלה שני פריטים: aa ו־bbcc. ה־witness ייכתב <bdi dir="ltr">02 01 aa 02 bb cc</bdi>, שישה בתים: שני פריטים, אורך ראשון 1 ותוכנו, אורך שני 2 ותוכנו. בצירוף marker ו־flag נוספו שמונה בתים, ולכן האורך הכולל הוא 69.</p>
+<p>מחסנית ריקה מקודדת כ־00. מחסנית עם פריט יחיד שאורכו אפס מקודדת כ־01 00. אלה שני מבנים שונים. אין להסיק שה־witness ריק רק משום שכל פריטיו הם מחרוזות ריקות; מספר הפריטים הוא חלק מן המבנה.</p>
+<p>במימוש הייחוס, פורמט witness כאשר כל מחסניות הקלטים ריקות נדחה כנתון עודף. דגלים שאינם נתמכים נדחים גם הם. המקודד הלימודי פועל באותו כיוון: אם אין witness באף קלט, הוא כותב את הפורמט הבסיסי. המגבלות על משמעות הפריטים והרשאותיהם עדיין שייכות לשכבת האימות.</p>
+<p>ה־marker נראה בתחילה כמו מספר קלטים אפס. מפענח שמכיר את ההרחבה משתמש בו כדי לקרוא דגלים ואז את מספר הקלטים האמיתי. זו בחירה של תאימות פורמט, לא הזמנה לקבל עסקה רגילה בלי inputs. המעבדה דוחה רשימות קלטים ופלטים ריקות במפורש.</p>
+</section><section id="ch18-identifiers" data-terms="txid wtxid sighash"><h2>18.9 TXID, WTXID ומסר החתימה</h2>
+<p><a class="term" data-term="txid" href="../glossary.html#glossary-txid">TXID</a> הוא גיבוב כפול של הסריאליזציה הבסיסית, בלי שדות witness ובלי marker/flag. <a class="term" data-term="wtxid" href="../glossary.html#glossary-wtxid">WTXID</a> משתמש בסריאליזציה הכוללת witness כאשר הוא קיים. בהיעדר witness שני המזהים שווים. לתצוגת hex המקובלת הופכים את סדר בתי תוצאת הגיבוב.</p>
+<p>ניסוי פשוט מסביר את ההבחנה: נשנה את aa ל־ab בתוך witness של עסקת המעבדה. הבתים הבסיסיים לא השתנו ולכן txid נשאר זהה; wtxid משתנה. אם נשנה את סכום הפלט מ־9,000 ל־8,999, שני המזהים ישתנו. ההפניה לפלט באמצעות outpoint משתמשת ב־txid, לא ב־wtxid.</p>
+<p>מכך אין להסיק שנתוני witness אינם מאומתים או אינם קשורים לבלוק. למערכת יש מבנה התחייבות נוסף עבורם, שנלמד בפרק הבלוקים. הפרדה בין מזהים נועדה להבחין בין שכבות של נתונים, לא לאפשר שינוי הרשאות חופשי.</p>
+<p>גם txid וגם wtxid אינם בהכרח המספר שעליו חותמים. <a class="term" data-term="sighash" href="../glossary.html#glossary-sighash">Sighash</a> הוא מנגנון שמכין מסר חתימה מתוך שדות והקשר בהתאם לסוג ההוצאה ולבחירת החתימה. פרק 20 יפרט אילו בתים נכנסים לכל מסלול. אסור לקחת txid ולחתום עליו אוטומטית רק משום ששמו &quot;גיבוב עסקה&quot;.</p>
+<p>בדיקה של מזהה אינה הוכחת קיום במצב הנוכחי. אפשר לחשב txid לעסקה שלא שודרה, לעסקה שנדחתה ואפילו למבנה שסכומיו אינם תקפים. המזהה קושר בתים; הוא אינו פסק דין עליהם.</p>
+<p>ההפרדה בין <code>txid</code> ל־<code>wtxid</code> ב־SegWit מטפלת גם ב־malleability: שינוי בייצוג החתימה שב־witness עשוי לשנות את <code>wtxid</code>, אך לא את <code>txid</code> שעליו יכולות להסתמך עסקאות־ילד. זה אינו אומר שכל סוג שינוי עסקה נעלם, או ש־witness עצמו אינו מאומת; הוא מחויב בבלוק דרך witness commitment. <a class="ref" href="#ch18-ref-bip141" aria-label="מקור 5">[5]</a></p>
+</section><section id="ch18-weight" data-terms="transaction-weight virtual-size"><h2>18.10 Weight, גודל וירטואלי וקצב עמלה</h2>
+<p><a class="term" data-term="transaction-weight" href="../glossary.html#glossary-transaction-weight">משקל עסקה</a> משלב את הגודל הבסיסי ואת הגודל הכולל: <bdi dir="ltr">weight=3·base_size+total_size</bdi>. מכיוון שהגודל הכולל כבר כולל את הבסיס, בית בסיס נספר למעשה ארבע פעמים ובית שמופיע רק בתוספת המורחבת נספר פעם אחת. יחידת המשקל מכונה WU.</p>
+<p><a class="term" data-term="virtual-size" href="../glossary.html#glossary-virtual-size">גודל וירטואלי</a>, vsize, הוא <bdi dir="ltr">ceil(weight/4)</bdi>, בעיגול כלפי מעלה. בעסקת התרגיל: בסיס 61, כולל 69, ולכן משקל <bdi dir="ltr">3·61+69=252</bdi> וגודל וירטואלי 63 vB. בעסקה ללא witness, הגודל הווירטואלי לפי נוסחה זו שווה לגודלה בבתים.</p>
+<p>אם עמלה היא 630 סאטושי והגודל הוא 63 vB, קצב העמלה הוא 10 sat/vB. אין בכך תחזית לזמן אישור. זו יחידה שמאפשרת להשוות עלות ליחידת מקום, ולא אחוז מן הסכום שמועבר. עסקה שמעבירה סכום גדול אינה בהכרח גדולה יותר מבחינת בתים.</p>
+<p>אלה הגדרות הגודל של BIP141. מדיניות צומת ושיקולי בניית בלוק יכולים להתחשב גם בעלויות אחרות, כגון פעולות בדיקת חתימה ותלויות בין עסקאות. אין להציג את החלוקה הפשוטה כהסבר מלא לכל החלטת כורה או לכל נתון שממשק תוכנה מכנה גודל.</p>
+<p>יצירת עודף קטן מאוד עשויה להיות בלתי כדאית כאשר עלות הוצאתו העתידית גבוהה מערכו. כללי dust מסוימים הם חלק ממדיניות הפצה, והספים תלויים בצורת הפלט ובפרמטרים. לכן לא נקבע כאן מספר מינימום אוניברסלי ונצחי לכל פלט Bitcoin.</p>
+</section><section id="ch18-locktime" data-terms="locktime"><h2>18.11 nLockTime: תנאי להכללה, לא שעון מעורר</h2>
+<p><a class="term" data-term="locktime" href="../glossary.html#glossary-locktime">nLockTime</a> הוא שדה של העסקה שמאפשר לקבוע גבול מוקדם להכללתה, בכפוף להתנהגות nSequence בקלטים. ערך אפס אינו מפעיל את הגבול הזה. ערכים קטנים מ־500,000,000 מתפרשים כגובה; ערכים גדולים או שווים לסף מתפרשים כזמן. עצם גודל המספר קובע את סוגו לפי הכלל, לא כוונת המשתמש.</p>
+<p>אם הגבול פעיל ו־nLockTime=100, תנאי הגובה מתקיים בבלוק מועמד שגובהו גדול מ־100, כלומר 101 או יותר. זו השוואה ממש, לא &quot;גדול או שווה&quot;. דוגמה קטנה כזאת חשובה כדי לא להסתיר שגיאת off-by-one מאחורי תאריך רחוק.</p>
+<p>בכללי הזמן הרלוונטיים לאחר BIP113, נקודת הייחוס היא Median Time Past של הבלוק הקודם: החציון של זמני עד 11 הבלוקים האחרונים בנתיב, ולא שעון הקיר של הארנק. חציון הוא הערך האמצעי לאחר מיון. הוא מפחית תלות בחותמת זמן יחידה, אך אינו הופך את הרשת לשעון אזרחי מדויק. <a class="ref" href="#ch18-ref-bip113" aria-label="מקור 6">[6]</a></p>
+<p>אם כל הקלטים נושאים nSequence=0xffffffff, בדיקת הסופיות מתעלמת מ־nLockTime גם אם ערכו עדיין לא הושג. זהו קשר בין שדות, לא תכונה שניתן לקרוא משדה הזמן לבדו. בקוד IsFinalTx אפשר לראות את ההבחנה בין גבול שכבר התקיים לבין קלטים שמנטרלים אותו. <a class="ref" href="#ch18-ref-core30-tx-verify" aria-label="מקור 3">[3]</a></p>
+<p>נעילת זמן אינה גורמת לעסקה להישלח אוטומטית, אינה מבטיחה מקום בבלוק ואינה בהכרח אוסרת על בעל המפתח ליצור עסקה אחרת. כדי לכפות תנאי על הוצאה עתידית מתוך הפלט עצמו צריך גם מנגנון תנאים מתאים, שנלמד בפרק Script. יש להבחין בין שדה של עסקה מוצעת לבין מגבלה שמוטמעת בזכות הנצרכת.</p>
+</section><section id="ch18-sequence" data-terms="sequence"><h2>18.12 nSequence ונעילה יחסית</h2>
+<p><a class="term" data-term="sequence" href="../glossary.html#glossary-sequence">nSequence</a> הוא שדה בן ארבעה בתים בכל input. אין לפרשו פשוט כמספר הסידורי של העסקה בחשבון. לפי BIP68, בגרסאות עסקה מתאימות החל מ־2, וכאשר ביט הביטול 31 אינו דלוק, חלק מהביטים מקודדים מגבלת גיל יחסית של הפלט הנצרך. <a class="ref" href="#ch18-ref-bip68" aria-label="מקור 7">[7]</a></p>
+<p>ביט 22 בוחר יחידות: אם הוא כבוי, המגבלה היא במספר בלוקים; אם הוא דלוק, היא ביחידות של 512 שניות לפי זמני MTP המוגדרים במפרט. 16 הביטים הנמוכים נותנים את הערך. יתר הביטים אינם פשוט מספר של שניות שאפשר להוסיף לשעון המחשב.</p>
+<p>נניח שפלט נכלל בגובה 100 ושנעילה יחסית של שלושה בלוקים פעילה. הוא יכול להיצרך בבלוק בגובה 103 או מאוחר יותר, בכפוף לשאר הכללים. במצב זמן, נקודת ההתחלה מבוססת על MTP של הבלוק שקדם לבלוק יצירת הפלט, וההשוואה נעשית ל־MTP של קודמו של הבלוק המועמד. לכן הסבר &quot;חכה 1,536 שניות במחשב&quot; אינו תיאור מדויק של נעילה בת שלוש יחידות זמן.</p>
+<p>הערך 0xfffffffe מדגים שילוב שימושי ללמידה: הוא אינו הערך הסופי 0xffffffff, ולכן אינו מבטל לבדו nLockTime, אך ביט 31 שלו דלוק ולכן הוא אינו מפעיל נעילה יחסית לפי BIP68. שתי המשמעויות אינן סותרות מפני שהן שייכות לבדיקות שונות.</p>
+<p>ל־sequence היו ויש גם קשרים למדיניות החלפת עסקאות. מדיניות כזאת אינה זהה לכללי הנעילה בקונצנזוס, ויכולה להשתנות בין גרסאות ומפעילים. אין להסיק משדה יחיד התחייבות שהרשת תחליף עסקה או לא תחליף אותה. בפרקי mempool ועמלות נבחן את המדיניות לפי גרסה.</p>
+</section><section id="ch18-validation" data-terms=""><h2>18.13 מה חסר אחרי שפענחנו בהצלחה?</h2>
+<p>Parser מצליח אומר שאפשר לחלק את הבתים לשדות לפי הפורמט הנתמך. הוא אינו אומר שהקלטים קיימים, שהערכים מותרים או שהחתימות תקינות. בדוגמה שלנו אפשר לפענח פלט עם value=−1, מפני שהוא שלם חתום שניתן לייצג; מאמת עסקאות חייב לדחות אותו. הבדיקה במעבדה מדגימה במפורש את הפער.</p>
+<p>לאחר בדיקות מבנה נדרשים בדיקת קלטים כפולים, טווחי סכומים, חיפוש UTXO, כללי coinbase, זמני נעילה ותנאי ההוצאה. נדרשים גם כללי בלוק ומגבלות משאבים בהקשר המתאים. חלק מן הבדיקות זולות וניתן לבצע מוקדם; אחרות דורשות מצב או חשבון קריפטוגרפי. סדר הבדיקות משפיע על עמידות לעומס, אך אסור שהאופטימיזציה תשמיט בדיקה נדרשת.</p>
+<p>Coinbase מזוהה באמצעות מבנה הקלט המיוחד, הכולל גיבוב קודם אפסי ואינדקס 0xffffffff, עם כללים נוספים למספר הקלטים ולתוכנו. אין להחיל עליה בדיקת &quot;כל קלט חייב להימצא ב־UTXO&quot; כמו על עסקה רגילה. מנגד, עסקה רגילה אינה יכולה להמציא קלט כזה כדי לקבל היתר להנפקה.</p>
+<p>גם העובדה שפלט נמצא במאגר אינה מבטיחה שהוא זמין עכשיו לכל דורש. הוא עשוי להיות פלט coinbase שטרם הבשיל או לדרוש תנאי הרשאה שהמוציא אינו מקיים. לכן &quot;טרם הוצא&quot;, &quot;מוכר לצומת&quot; ו־&quot;ניתן להוצאה על ידי הארנק כרגע&quot; הם מצבים שונים.</p>
+<p>מזהה העסקה הוא גם מפתח ל־UTXO, ולכן כפילות מזהים היסטורית אינה רק עניין תצוגה. BIP30 מונע מבלוק לדרוס פלטים לא־מנוצלים של עסקה קודמת בעלת אותו txid, עם חריגים היסטוריים מפורשים. BIP34 מחייב לכלול את גובה הבלוק ב־coinbase ומקטין את האפשרות ל־coinbase זהה בין גבהים. אלה כללי קונצנזוס נפרדים מן הפורמט הסריאלי, וראוי לבדוק אותם בעת כתיבת מאמת בלוקים. <a class="ref" href="#ch18-ref-bip30" aria-label="מקור 8">[8]</a> <a class="ref" href="#ch18-ref-bip34" aria-label="מקור 9">[9]</a></p><p>עסקת <code>nVersion=3</code> מסוג TRUC לפי BIP431 היא דוגמה הפוכה: מגבלות טופולוגיה של mempool שנועדו לצמצם pinning בעסקאות לא מאושרות. אין להסיק מערך הגרסה לבדו שכללי הקונצנזוס של עסקה השתנו; היקף התמיכה במדיניות תלוי בתוכנות הצמתים. <a class="ref" href="#ch18-ref-bip431" aria-label="מקור 10">[10]</a></p>
+</section><section id="ch18-code" data-terms=""><h2>18.14 קוד: מפענח ומקודד עם גבולות מפורשים</h2>
+<p>הקובץ הבא קורא פורמט בסיסי ומורחב, שומר את שדות העסקה ומקודד אותם בחזרה. הוא מחשב מזהים ומשקלים, אך אינו מבצע Script או בדיקת UTXO. גבולות המעבדה הם 100,000 בתים, עד 1,000 פריטים ברשימה ועד 10,000 בתים בשדה. אלה בחירות לתרגיל ואינם טענה על גבולות Bitcoin.</p>
+<figure class="code-block"><div class="code-header"><span>transaction_codec.py</span><button type="button" data-copy aria-label="העתקת הקוד">להעתיק</button></div><pre><code class="language-python"><span class="tok-string">&quot;&quot;&quot;Bounded educational Bitcoin transaction codec: legacy and witness serialization.
+Not a consensus validator: no Script, signatures, UTXO lookup or contextual rules.
+Lab limits (100k bytes, 1000 items, 10k-byte fields) are NOT Bitcoin consensus limits.
+&quot;&quot;&quot;</span>
+<span class="tok-keyword">from</span> dataclasses <span class="tok-keyword">import</span> dataclass
+<span class="tok-keyword">from</span> hashlib <span class="tok-keyword">import</span> sha256
+<span class="tok-keyword">from</span> struct <span class="tok-keyword">import</span> pack, unpack
+
+MAX_BYTES, MAX_ITEMS, MAX_FIELD = <span class="tok-number">100_000</span>, <span class="tok-number">1000</span>, <span class="tok-number">10_000</span>
+
+
+<span class="tok-keyword">def</span> compact_size(value):
+    <span class="tok-keyword">if</span> type(value) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> int <span class="tok-keyword">or</span> <span class="tok-keyword">not</span> <span class="tok-number">0</span> &lt;= value &lt; <span class="tok-number">2</span>**<span class="tok-number">64</span>:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;CompactSize requires uint64&quot;</span>)
+    <span class="tok-keyword">if</span> value &lt; <span class="tok-number">253</span>:
+        <span class="tok-keyword">return</span> bytes([value])
+    <span class="tok-keyword">if</span> value &lt;= <span class="tok-number">0xffff</span>:
+        <span class="tok-keyword">return</span> <span class="tok-string">b&quot;\xfd&quot;</span> + pack(<span class="tok-string">&quot;&lt;H&quot;</span>, value)
+    <span class="tok-keyword">if</span> value &lt;= <span class="tok-number">0xffffffff</span>:
+        <span class="tok-keyword">return</span> <span class="tok-string">b&quot;\xfe&quot;</span> + pack(<span class="tok-string">&quot;&lt;I&quot;</span>, value)
+    <span class="tok-keyword">return</span> <span class="tok-string">b&quot;\xff&quot;</span> + pack(<span class="tok-string">&quot;&lt;Q&quot;</span>, value)
+
+
+<span class="tok-keyword">class</span> Reader:
+    <span class="tok-keyword">def</span> __init__(self, data):
+        <span class="tok-keyword">if</span> type(data) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> bytes <span class="tok-keyword">or</span> len(data) &gt; MAX_BYTES:
+            <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;byte input exceeds lab limit or has wrong type&quot;</span>)
+        self.data, self.pos = data, <span class="tok-number">0</span>
+
+    <span class="tok-keyword">def</span> take(self, size):
+        <span class="tok-keyword">if</span> size &lt; <span class="tok-number">0</span> <span class="tok-keyword">or</span> size &gt; len(self.data)-self.pos:
+            <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;truncated input&quot;</span>)
+        result = self.data[self.pos:self.pos+size]
+        self.pos += size
+        <span class="tok-keyword">return</span> result
+
+    <span class="tok-keyword">def</span> number(self, fmt):
+        <span class="tok-keyword">return</span> unpack(fmt, self.take({<span class="tok-string">&#x27;&lt;I&#x27;</span>:<span class="tok-number">4</span>, <span class="tok-string">&#x27;&lt;q&#x27;</span>:<span class="tok-number">8</span>}[fmt]))[<span class="tok-number">0</span>]
+
+    <span class="tok-keyword">def</span> size(self, limit):
+        prefix = self.take(<span class="tok-number">1</span>)[<span class="tok-number">0</span>]
+        <span class="tok-keyword">if</span> prefix &lt; <span class="tok-number">253</span>:
+            value = prefix
+        <span class="tok-keyword">else</span>:
+            width, minimum = {<span class="tok-number">253</span>:(<span class="tok-number">2</span>,<span class="tok-number">253</span>),<span class="tok-number">254</span>:(<span class="tok-number">4</span>,<span class="tok-number">65536</span>),<span class="tok-number">255</span>:(<span class="tok-number">8</span>,<span class="tok-number">2</span>**<span class="tok-number">32</span>)}[prefix]
+            value = int.from_bytes(self.take(width), <span class="tok-string">&#x27;little&#x27;</span>)
+            <span class="tok-keyword">if</span> value &lt; minimum:
+                <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;nonminimal CompactSize&quot;</span>)
+        <span class="tok-keyword">if</span> value &gt; limit:
+            <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;count or length exceeds lab limit&quot;</span>)
+        <span class="tok-keyword">return</span> value
+
+    <span class="tok-keyword">def</span> field(self):
+        <span class="tok-keyword">return</span> self.take(self.size(MAX_FIELD))
+
+
+@dataclass(frozen=<span class="tok-keyword">True</span>)
+<span class="tok-keyword">class</span> TxInput:
+    previous_hash_wire: bytes  <span class="tok-comment"># 32 bytes in serialized order, NOT display hex</span>
+    index: int
+    script_sig: bytes = <span class="tok-string">b&quot;&quot;</span>
+    sequence: int = <span class="tok-number">0xffffffff</span>
+    witness: tuple = ()
+
+@dataclass(frozen=<span class="tok-keyword">True</span>)
+<span class="tok-keyword">class</span> TxOutput:
+    value: int  <span class="tok-comment"># signed int64 representation; semantic range checked elsewhere</span>
+    script_pubkey: bytes
+
+@dataclass(frozen=<span class="tok-keyword">True</span>)
+<span class="tok-keyword">class</span> Transaction:
+    version: int
+    inputs: tuple
+    outputs: tuple
+    locktime: int = <span class="tok-number">0</span>
+
+
+<span class="tok-keyword">def</span> parse_transaction(raw):
+    r = Reader(raw)
+    version, count = r.number(<span class="tok-string">&#x27;&lt;I&#x27;</span>), r.size(MAX_ITEMS)
+    has_witness = count == <span class="tok-number">0</span>
+    <span class="tok-keyword">if</span> has_witness:
+        <span class="tok-keyword">if</span> r.take(<span class="tok-number">1</span>) != <span class="tok-string">b&#x27;\x01&#x27;</span>:
+            <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;unsupported witness flags&quot;</span>)
+        count = r.size(MAX_ITEMS)
+    <span class="tok-keyword">if</span> <span class="tok-keyword">not</span> count:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;empty inputs not supported&quot;</span>)
+    inputs = [TxInput(r.take(<span class="tok-number">32</span>), r.number(<span class="tok-string">&#x27;&lt;I&#x27;</span>), r.field(), r.number(<span class="tok-string">&#x27;&lt;I&#x27;</span>))
+              <span class="tok-keyword">for</span> _ <span class="tok-keyword">in</span> range(count)]
+    count = r.size(MAX_ITEMS)
+    <span class="tok-keyword">if</span> <span class="tok-keyword">not</span> count:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;empty outputs not supported&quot;</span>)
+    outputs = tuple(TxOutput(r.number(<span class="tok-string">&#x27;&lt;q&#x27;</span>), r.field()) <span class="tok-keyword">for</span> _ <span class="tok-keyword">in</span> range(count))
+    <span class="tok-keyword">if</span> has_witness:
+        inputs = [TxInput(i.previous_hash_wire, i.index, i.script_sig, i.sequence,
+                          tuple(r.field() <span class="tok-keyword">for</span> _ <span class="tok-keyword">in</span> range(r.size(MAX_ITEMS)))) <span class="tok-keyword">for</span> i <span class="tok-keyword">in</span> inputs]
+        <span class="tok-keyword">if</span> <span class="tok-keyword">not</span> any(i.witness <span class="tok-keyword">for</span> i <span class="tok-keyword">in</span> inputs):
+            <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;superfluous witness serialization&quot;</span>)
+    locktime = r.number(<span class="tok-string">&#x27;&lt;I&#x27;</span>)
+    <span class="tok-keyword">if</span> r.pos != len(raw):
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;trailing bytes&quot;</span>)
+    <span class="tok-keyword">return</span> Transaction(version, tuple(inputs), outputs, locktime)
+
+
+<span class="tok-keyword">def</span> encode_transaction(tx, include_witness=<span class="tok-keyword">True</span>):
+    <span class="tok-keyword">if</span> <span class="tok-keyword">not</span> <span class="tok-number">1</span> &lt;= len(tx.inputs) &lt;= MAX_ITEMS <span class="tok-keyword">or</span> <span class="tok-keyword">not</span> <span class="tok-number">1</span> &lt;= len(tx.outputs) &lt;= MAX_ITEMS:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;input or output count outside lab limits&quot;</span>)
+    <span class="tok-keyword">def</span> field(data):
+        <span class="tok-keyword">if</span> type(data) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> bytes <span class="tok-keyword">or</span> len(data) &gt; MAX_FIELD:
+            <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;invalid field&quot;</span>)
+        <span class="tok-keyword">return</span> compact_size(len(data)) + data
+    witness = include_witness <span class="tok-keyword">and</span> any(i.witness <span class="tok-keyword">for</span> i <span class="tok-keyword">in</span> tx.inputs)
+    raw = pack(<span class="tok-string">&#x27;&lt;I&#x27;</span>, tx.version) + (<span class="tok-string">b&#x27;\x00\x01&#x27;</span> <span class="tok-keyword">if</span> witness <span class="tok-keyword">else</span> <span class="tok-string">b&#x27;&#x27;</span>)
+    raw += compact_size(len(tx.inputs))
+    <span class="tok-keyword">for</span> i <span class="tok-keyword">in</span> tx.inputs:
+        <span class="tok-keyword">if</span> type(i.previous_hash_wire) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> bytes <span class="tok-keyword">or</span> len(i.previous_hash_wire) != <span class="tok-number">32</span>:
+            <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;previous hash must have 32 bytes&quot;</span>)
+        raw += i.previous_hash_wire + pack(<span class="tok-string">&#x27;&lt;I&#x27;</span>, i.index) + field(i.script_sig) + pack(<span class="tok-string">&#x27;&lt;I&#x27;</span>, i.sequence)
+    raw += compact_size(len(tx.outputs))
+    <span class="tok-keyword">for</span> o <span class="tok-keyword">in</span> tx.outputs:
+        raw += pack(<span class="tok-string">&#x27;&lt;q&#x27;</span>, o.value) + field(o.script_pubkey)
+    <span class="tok-keyword">if</span> witness:
+        <span class="tok-keyword">for</span> i <span class="tok-keyword">in</span> tx.inputs:
+            <span class="tok-keyword">if</span> len(i.witness) &gt; MAX_ITEMS:
+                <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;witness count exceeds lab limit&quot;</span>)
+            raw += compact_size(len(i.witness)) + <span class="tok-string">b&#x27;&#x27;</span>.join(field(item) <span class="tok-keyword">for</span> item <span class="tok-keyword">in</span> i.witness)
+    raw += pack(<span class="tok-string">&#x27;&lt;I&#x27;</span>, tx.locktime)
+    <span class="tok-keyword">if</span> len(raw) &gt; MAX_BYTES:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;transaction exceeds lab byte limit&quot;</span>)
+    <span class="tok-keyword">return</span> raw
+
+
+<span class="tok-keyword">def</span> transaction_ids(tx):
+    <span class="tok-keyword">def</span> identifier(data):
+        <span class="tok-keyword">return</span> sha256(sha256(data).digest()).digest()[::-<span class="tok-number">1</span>].hex()
+    <span class="tok-keyword">return</span> identifier(encode_transaction(tx,<span class="tok-keyword">False</span>)), identifier(encode_transaction(tx,<span class="tok-keyword">True</span>))
+
+
+<span class="tok-keyword">def</span> sizes(tx):
+    base = len(encode_transaction(tx,<span class="tok-keyword">False</span>))
+    total = len(encode_transaction(tx,<span class="tok-keyword">True</span>))
+    weight = <span class="tok-number">3</span>*base + total
+    <span class="tok-keyword">return</span> base, total, weight, (weight+<span class="tok-number">3</span>)//<span class="tok-number">4</span>
+
+
+<span class="tok-keyword">if</span> __name__ == <span class="tok-string">&#x27;__main__&#x27;</span>:
+    <span class="tok-comment"># Structurally decodable, but NOT a spendable transaction or valid signature.</span>
+    tx = Transaction(<span class="tok-number">2</span>,(TxInput(bytes.fromhex(<span class="tok-string">&#x27;11&#x27;</span>*<span class="tok-number">32</span>),<span class="tok-number">0</span>,witness=(<span class="tok-string">b&#x27;\xaa&#x27;</span>,<span class="tok-string">b&#x27;\xbb\xcc&#x27;</span>)),),
+                     (TxOutput(<span class="tok-number">9000</span>,<span class="tok-string">b&#x27;\x51&#x27;</span>),))
+    raw=encode_transaction(tx)
+    print(<span class="tok-string">&#x27;Wire:&#x27;</span>,raw.hex())
+    print(<span class="tok-string">&#x27;Round trip:&#x27;</span>,parse_transaction(raw)==tx)
+    print(<span class="tok-string">&#x27;TXID / WTXID:&#x27;</span>,*transaction_ids(tx))
+    print(<span class="tok-string">&#x27;Base / total / weight / vsize:&#x27;</span>,*sizes(tx))
+</code></pre></figure><p class="code-caption">דוגמה 18.1. קוד מקורי לספר · מקור: <bdi dir="ltr">examples/python/transaction_codec.py</bdi></p>
+<p>Reader מחזיק מיקום נוכחי ומוודא שכל קריאה נכנסת בגבולות הקלט. size דוחה ייצוגי CompactSize לא מינימליים לפני שימוש בערך, ואז בודקת מגבלת משאבים. בסוף הפענוח נדרש שנצרכו כל הבתים; תוספת לא מפורשת אינה נבלעת בשקט.</p>
+<p>TxInput שומר את הגיבוב הקודם בסדר הבינרי, כפי שמציין השם previous_hash_wire. כאשר מציגים אותו למשתמש צריך להפוך בתים ולכתוב hex; בתוך המקודד אין היפוך נוסף. שמות מפורשים כאלה מפחיתים שגיאות שיכולות להסתתר מאחורי טיפוס bytes אחיד.</p>
+<p>הפונקציה encode_transaction עם include_witness=False מפיקה את הבסיס עבור txid. עם witness פעיל היא כותבת marker/flag ומחסנית לכל input. transaction_ids מגבבת פעמיים את הבתים ומחזירה את תצוגת המזהים. sizes מיישמת את נוסחת המשקל והעיגול מעלה באמצעות חשבון שלמים.</p>
+<p>הקוד אינו parser כללי לכל מבנה עתידי. הוא דוחה דגלים שאינו מכיר, מגביל משאבים ומפריד במפורש את הפענוח מבדיקת התקפות. אם משתמשים בו לקריאת נתונים אמיתיים לצורך מחקר, צריך להבין אילו עסקאות חוקיות עלולות לחרוג ממגבלות המעבדה ולא לייחס דחייה כזאת לרשת.</p>
+</section><section id="ch18-testing" data-terms=""><h2>18.15 בדיקות שמגלות יותר מ־round trip</h2>
+<p>בדיקת קידוד ופענוח חוזר חשובה, אך שני הצדדים יכולים לשתף טעות. לכן השתמשנו בווקטור בתים שנכתב בנפרד לעסקה המלאכותית, וגם בעסקת Genesis מהפרק הקודם, שמזההּ ידוע ממקור חיצוני. הפענוח והקידוד של Genesis מחזירים בדיוק את 204 הבתים ואת אותו txid.</p>
+<p>כל קיצור אפשרי של שלוש דוגמאות הבתים נבדק ונדרש להיכשל. נוסף בית מיותר ונבדק שהוא נדחה. נבדקו גבולות 252/253, ‏65,535/65,536 ו־2³² של CompactSize, וגם קידודים ארוכים מדי למספר קטן. אלה נקודות שבהן בדיקת עסקה רגילה אחת אינה מספיקה.</p>
+<p>בדיקות witness משנות רק נתון עדות ומוודאות ש־txid נשמר ו־wtxid משתנה. שינוי סכום נדרש לשנות את שניהם. נבדקים דגל לא נתמך, פורמט מורחב עם מחסניות ריקות, וההבדל בין מחסנית ריקה לפריט ריק. בדיקות הגודל מאשרות בסיס 61, כולל 69, משקל 252 וגודל וירטואלי 63.</p>
+<p>אין כאן השוואה מלאה לכל קלט אפשרי של Bitcoin Core, הרצת fuzzing או אימות עסקה על צומת חי. המגבלה חשובה: הצלחת הבדיקות תומכת בהסבר ובמימוש המצומצם, אך אינה הסמכה של ספריית תשלומים. קוד מלא ידרוש טיפול נוסף במשאבים, טיפוסים, שגיאות ואינטגרציה.</p>
+</section><section id="ch18-review" data-terms=""><h2>18.16 תרגילים ופתרונות</h2>
+<ol><li>קלטים מפנים לפלטים של 80,000 ו־25,000 סאטושי. פלטי העסקה הם 70,000 ו־33,000. מה העמלה, ואיזה פלט הוא העודף?</li><li>מהו CompactSize של 300, ולמה כתיבתו בבית אחד שגויה?</li><li>לעסקה בסיס בגודל 100 בתים וגודל כולל 181. מה המשקל והגודל הווירטואלי?</li><li>האם שינוי witness בלבד משנה את outpoint של פלטי העסקה לפי הגדרת txid?</li><li>מה חסר כדי להחליט אם עסקה ש־parser הצליח לקרוא היא תשלום תקף?</li></ol>
+<details><summary>פתרונות</summary><p>העמלה היא <bdi dir="ltr">105,000−103,000=2,000</bdi>. בלי מידע של הארנק לא ניתן לקבוע מתוך הסכומים לבדם איזה פלט הוא עודף. ‏300 הוא 0x012c ולכן הקידוד fd 2c 01. בית יחיד אינו יכול לייצג 300, וממילא הערכים 253–255 שמורים כקידומות.</p><p>המשקל הוא 481 והגודל הווירטואלי 121, כי מעגלים את 120.25 כלפי מעלה. שינוי witness בלבד אינו משנה txid ולכן אינו משנה את זוגות txid/index של הפלטים; הוא עשוי להפוך את ההוצאה לפסולה, ולכן זהות אינה תקפות. להכרעה נדרשים מצב הקלטים, סכומים, הרשאות, זמני נעילה ושאר כללי ההקשר, ובנפרד בדיקת התאמה לכוונת המשלם והמקבל.</p></details>
+<p>בשלב הזה אפשר לקרוא עסקה ברמת שדות ובתים, לחשב מזהים ולהסביר את מעבר הערך. השלב הבא הוא לפתוח את מחרוזות התנאים עצמן: מה Script מריצה, כיצד כתובת הופכת לפלט ואיך נתוני חתימה ממלאים את דרישות ההוצאה.</p>
+</section><section id="ch18-sources" data-terms=""><h2>מקורות והעמקה</h2><p>סקירת המקורות לפרק תועדה ב־18.10.2026; תאריך בדיקה מאוחר יותר מופיע ליד מקור שנוסף לאחר מכן. ההפניות תומכות בטענות הסמוכות להן; קטעי קוד חיצוניים מסומנים ומיוחסים בנפרד. יתר הדוגמאות, התרשימים והתרגילים מקוריים. אין בפרק נתוני שוק חיים.</p><ol><li id="ch18-ref-core30-transaction"><a dir="auto" href="https://github.com/bitcoin/bitcoin/blob/v30.0/src/primitives/transaction.h" rel="noreferrer">Bitcoin Core v30.0 — Transaction structures and serialization</a><span class="source-note">Bitcoin Core contributors · v30.0 (fixed reference tag) · נבדק: 2026-10-18</span><span class="source-note">COutPoint, CTxIn, CTxOut ופורמטי סריאליזציה, כולל דגלים ו־witness ריק. גרסת ייחוס קבועה, לא טענה לגרסה האחרונה. קוד המעבדות מקורי לספר.</span></li><li id="ch18-ref-core30-tx-check"><a dir="auto" href="https://github.com/bitcoin/bitcoin/blob/v30.0/src/consensus/tx_check.cpp" rel="noreferrer">Bitcoin Core v30.0 — Context-free transaction checks</a><span class="source-note">Bitcoin Core contributors · v30.0 (fixed reference tag) · נבדק: 2026-10-18</span><span class="source-note">מבנה, טווחי סכומים וקלטים כפולים. הפונקציה אינה מאמתת לבדה חתימות ומצב. גרסת ייחוס קבועה, לא טענה לגרסה האחרונה. קוד המעבדות מקורי לספר.</span></li><li id="ch18-ref-core30-tx-verify"><a dir="auto" href="https://github.com/bitcoin/bitcoin/blob/v30.0/src/consensus/tx_verify.cpp" rel="noreferrer">Bitcoin Core v30.0 — Contextual transaction checks</a><span class="source-note">Bitcoin Core contributors · v30.0 (fixed reference tag) · נבדק: 2026-10-18</span><span class="source-note">CheckTxInputs, IsFinalTx ו־SequenceLocks: מצב, סכומים וזמנים. Script נבדקת במסלולים נוספים. גרסת ייחוס קבועה, לא טענה לגרסה האחרונה. קוד המעבדות מקורי לספר.</span></li><li id="ch18-ref-core30-serialize"><a dir="auto" href="https://github.com/bitcoin/bitcoin/blob/v30.0/src/serialize.h" rel="noreferrer">Bitcoin Core v30.0 — CompactSize serialization</a><span class="source-note">Bitcoin Core contributors · v30.0 (fixed reference tag) · נבדק: 2026-10-18</span><span class="source-note">WriteCompactSize ו־ReadCompactSize; דחיית קידוד לא מינימלי והבחנה מ־VARINT אחר. גרסת ייחוס קבועה, לא טענה לגרסה האחרונה. קוד המעבדות מקורי לספר.</span></li><li id="ch18-ref-bip141"><a dir="auto" href="https://github.com/bitcoin/bips/blob/master/bip-0141.mediawiki" rel="noreferrer">BIP141: Segregated Witness (Consensus layer)</a><span class="source-note">Bitcoin BIPs contributors · Specification accessed 2026-10-18 · נבדק: 2026-10-18</span><span class="source-note">נבדקו הגדרות txid/wtxid, witness ומשקל. מבנה התחייבות בבלוק מופנה לפרק 21; המעבדה אינה מאמתת Script.</span></li><li id="ch18-ref-bip113"><a dir="auto" href="https://github.com/bitcoin/bips/blob/master/bip-0113.mediawiki" rel="noreferrer">BIP113: Median time-past as endpoint for lock-time calculations</a><span class="source-note">Bitcoin BIPs contributors · Specification accessed 2026-10-18 · נבדק: 2026-10-18</span><span class="source-note">נקודת ייחוס לבדיקת זמן מוחלט. MTP אינו שעון קיר או הבטחה למועד הכללה.</span></li><li id="ch18-ref-bip68"><a dir="auto" href="https://github.com/bitcoin/bips/blob/master/bip-0068.mediawiki" rel="noreferrer">BIP68: Relative lock-time using consensus-enforced sequence numbers</a><span class="source-note">Bitcoin BIPs contributors · Specification accessed 2026-10-18 · נבדק: 2026-10-18</span><span class="source-note">נבדקו ספי גרסה, ביטי ביטול וסוג, מסכת 16 ביטים ויחידות 512 שניות. אין להסיק מדיניות mempool מן הכלל הזה.</span></li><li id="ch18-ref-bip30"><a dir="auto" href="https://bips.dev/30/" rel="noreferrer">BIP 30: Duplicate transactions</a><span class="source-note">Bitcoin Improvement Proposals · 2012 · נבדק: 2026-10-30</span><span class="source-note"></span></li><li id="ch18-ref-bip34"><a dir="auto" href="https://bips.dev/34/" rel="noreferrer">BIP 34: Block v2, Height in Coinbase</a><span class="source-note">Bitcoin Improvement Proposals · 2012 · נבדק: 2026-10-30</span><span class="source-note"></span></li><li id="ch18-ref-bip431"><a dir="auto" href="https://bips.dev/431/" rel="noreferrer">BIP 431: Topology Restrictions for Pinning</a><span class="source-note">Bitcoin Improvement Proposals · 2024 · נבדק: 2026-10-30</span><span class="source-note">יש לבדוק סטטוס והיקף פריסה לפני פרסום; פרק זה עוסק בהבחנה מול כללי קונצנזוס.</span></li></ol></section></div><aside class="rail"><details open><summary>בפרק הזה</summary><ol><li><a href="#ch18-model">18.1 עסקה צורכת פלטים ויוצרת פלטים</a></li><li><a href="#ch18-outpoint">18.2 Outpoint: זיהוי של פלט מסוים</a></li><li><a href="#ch18-satoshis">18.3 סכומים שלמים ויחידות</a></li><li><a href="#ch18-fee">18.4 העמלה היא ההפרש, לא שדה נפרד</a></li><li><a href="#ch18-scripts">18.5 שלושה שדות שחשוב לא לבלבל</a></li><li><a href="#ch18-compact">18.6 CompactSize: מספר קטן, קידוד קצר</a></li><li><a href="#ch18-base-format">18.7 הסריאליזציה הבסיסית</a></li><li><a href="#ch18-witness-format">18.8 הסריאליזציה המורחבת וגבולות witness</a></li><li><a href="#ch18-identifiers">18.9 TXID, WTXID ומסר החתימה</a></li><li><a href="#ch18-weight">18.10 Weight, גודל וירטואלי וקצב עמלה</a></li><li><a href="#ch18-locktime">18.11 nLockTime: תנאי להכללה, לא שעון מעורר</a></li><li><a href="#ch18-sequence">18.12 nSequence ונעילה יחסית</a></li><li><a href="#ch18-validation">18.13 מה חסר אחרי שפענחנו בהצלחה?</a></li><li><a href="#ch18-code">18.14 קוד: מפענח ומקודד עם גבולות מפורשים</a></li><li><a href="#ch18-testing">18.15 בדיקות שמגלות יותר מ־round trip</a></li><li><a href="#ch18-review">18.16 תרגילים ופתרונות</a></li><li><a href="#ch18-sources">מקורות והעמקה</a></li></ol></details><div class="notes live"></div></aside></div><footer class="cfoot"><button class="done" data-complete="18" aria-pressed="false">לסמן שקראתי</button><a class="next" href="19-script.html"><small>הפרק הבא</small>Script, כתובות ותנאי הוצאה</a><a class="prev" href="17-bitcoin-map.html">הפרק הקודם: מפת המערכת</a></footer></article><script type="application/json" id="terms">{"transaction-input": {"h": "קלט עסקה", "e": "Transaction input", "d": "רכיב שמפנה לפלט קודם ומספק נתונים למסלול הוצאתו, עם חריג coinbase."}, "transaction-output": {"h": "פלט עסקה", "e": "Transaction output", "d": "סכום ותוכנית תנאים להוצאה עתידית, המזוהים לפי עסקה ואינדקס."}, "satoshi-unit": {"h": "סאטושי כיחידה", "e": "Satoshi", "d": "מאה־מיליונית BTC; יחידת הסכומים השלמים של עסקאות בשרשרת."}, "transaction-fee": {"h": "עמלת עסקה", "e": "Transaction fee", "d": "בעסקה רגילה: סכום ערכי הפלטים הנצרכים פחות סכום הפלטים החדשים."}, "change-output": {"h": "פלט עודף", "e": "Change output", "d": "פלט שהארנק יוצר כדי להחזיר שליטה בערך שנותר לאחר תשלום ועמלה; אין סימון עודף בפרוטוקול."}, "script-pubkey": {"h": "תוכנית תנאי הוצאה", "e": "scriptPubKey", "d": "שדה התוכנית בפלט; אינו מכיל בהכרח מפתח ציבורי יחיד."}, "script-sig": {"h": "שדה נתוני הוצאה בקלט", "e": "scriptSig", "d": "מחרוזת בתים בקלט שתפקידה תלוי במסלול ההוצאה; אינה תמיד חתימה יחידה."}, "transaction-witness": {"h": "נתוני עדות עסקה", "e": "Witness", "d": "רשימת פריטי בתים לכל קלט בסריאליזציה המורחבת, המשמשים בהתאם לכללי ההוצאה."}, "compactsize": {"h": "שלם באורך קומפקטי", "e": "CompactSize", "d": "קידוד ספירות ואורכים בבית אחד או בקידומת וב־2,4,8 בתים נוספים, בייצוג מינימלי."}, "txid": {"h": "מזהה עסקה", "e": "TXID", "d": "גיבוב SHA-256 כפול של סריאליזציית העסקה הבסיסית ללא witness."}, "wtxid": {"h": "מזהה עסקה כולל עדות", "e": "WTXID", "d": "גיבוב כפול של העסקה כולל witness כאשר הוא קיים; שווה ל־txid בהיעדרו."}, "sighash": {"h": "מסר חתימת עסקה", "e": "Signature hash", "d": "מנגנון בניית הודעת חתימה מעסקה ומהקשר קלט, לפי גרסה ודגלים; ניתוח בתים מלא בפרק 20."}, "transaction-weight": {"h": "משקל עסקה", "e": "Transaction weight", "d": "שלוש פעמים הגודל הבסיסי ועוד הגודל הכולל, ביחידות WU."}, "virtual-size": {"h": "גודל וירטואלי", "e": "Virtual size", "d": "משקל העסקה חלקי ארבע בעיגול כלפי מעלה, ביחידות vB."}, "locktime": {"h": "גבול הכללה מוחלט", "e": "nLockTime", "d": "שדה עסקה המגדיר גבול גובה או זמן מוקדם להכללה, בכפוף לשדות sequence."}, "sequence": {"h": "שדה רצף בקלט", "e": "nSequence", "d": "שדה הקשור לכללי זמן מוחלט, נעילות יחסיות ומדיניות; אינו מספר עסקה בחשבון."}}</script></main>
+<dialog id="menu" aria-label="כל הפרקים"></dialog>
+<dialog id="search" aria-label="חיפוש"><form method="dialog"><label class="sr" for="q">חיפוש בספר</label><input id="q" type="search" placeholder="מושג, ביטוי או שם" autocomplete="off"><button>סגירה</button></form><div class="hits" aria-live="polite"></div></dialog>
+<div class="toast" role="status"></div><div class="pop" hidden></div><script src="../assets/chapters.js" defer></script><script src="../assets/book-labs.js" defer></script><script src="../assets/app.js" defer></script></body></html>

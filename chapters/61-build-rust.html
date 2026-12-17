@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl" data-root="../"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>מעבר למימוש הנדסי ב־Rust | הנדסת מערכות קריפטו</title><meta name="description" content="מפרט מעבר משרשרת לימודית לתכנון Rust: טיפוסים, בתים, שגיאות, אחסון ובדיקות."><meta property="og:title" content="מעבר למימוש הנדסי ב־Rust | הנדסת מערכות קריפטו"><meta property="og:description" content="מפרט מעבר משרשרת לימודית לתכנון Rust: טיפוסים, בתים, שגיאות, אחסון ובדיקות."><meta name="theme-color" content="#1a1846"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%231a1846' d='M0 0h32v32H0z'/%3E%3Cpath fill='%238f9bff' d='M5 5h6v6H5zM21 5h6v6h-6zM13 13h6v6h-6zM5 21h6v6H5z'/%3E%3Cpath fill='%23ffd23f' d='M13 5h6v6h-6zM21 21h6v6h-6z'/%3E%3C/svg%3E"><link rel="stylesheet" href="../assets/style.css">
+<script>try{if(localStorage.getItem('ce:sheet')==='dark')document.documentElement.dataset.sheet='dark'}catch(e){}</script></head>
+<body data-view="chapter"><a class="skip" href="#main">דילוג לתוכן</a>
+<header class="top"><a class="brand" href="../index.html">הנדסת מערכות קריפטו</a><span class="now"></span><nav><a href="../glossary.html">מילון</a><button data-open="menu">כל הפרקים</button><button data-open="search" aria-keyshortcuts="Control+K Meta+K">חיפוש</button></nav><div class="progress"></div></header>
+<main id="main"><article id="chapter" data-chapter="61"><header class="chead"><p class="part">פרק 61, בניית Blockchain</p><h1>מעבר למימוש הנדסי ב־Rust</h1><p class="lead">מפרט מעבר משרשרת לימודית לתכנון Rust: טיפוסים, בתים, שגיאות, אחסון ובדיקות.</p>
+<div class="brief"><div><h2>בסיום הפרק תוכלו</h2><ul><li>לתכנן גבולות מודולים וטיפוסים שמונעים ערבוב ערכים.</li><li>להגדיר נתיב אימות, אחסון והתאוששות בלי להסתמך על שפה כתחליף למפרט.</li><li>לגזור בדיקות ווקטורים, fuzzing ומדידה למימוש עתידי.</li></ul></div><div><h2>לפני שמתחילים</h2><p><a href="07-distributed-systems.html">7. יסודות מערכות מבוזרות</a><a href="59-build-python.html">59. מימוש לימודי ב־Python</a><a href="60-build-network.html">60. מערכת מרובת צמתים</a></p><p class="facts">12 דקות קריאה. טיוטה ערוכה, מהדורה 0.1. סקירת מקורות: 29.10.2026.</p></div></div></header><div class="body"><div class="txt sheet"><section id="ch61-goal" data-terms=""><h2>61.1 מה בדיוק פירוש "מעבר ל־Rust"?</h2>
+<p>בפרקים 59–60 כתבנו מודל קטן שאפשר להריץ: הוא מקודד עסקאות, מאמת חתימות, בונה בלוקים ומחליף ענף פעיל. מעבר לשפה אחרת אינו הופך את המודל ל־Bitcoin או למערכת בטוחה. כדי להעמיק הנדסית ננסח קודם חוזה: אילו בתים נחשבים עסקה, אילו מצבים מותרים, מהו סדר האימות, איזו שגיאה חוזרת בכל כשל וכיצד מצב נשמר אחרי קריסה. רק אחר כך מחלקים את החוזה למודולים ולמימוש. <a href="59-build-python.html">מודל העסקה והבלוק</a> <a href="60-build-network.html">מודל הרשת</a></p>
+<p>Rust מסייעת לייצג בעלות על זיכרון, שגיאות הניתנות לטיפול וגבולות בין מודולים. היא אינה מוכיחה שה־hash נבחר נכון, שהתמריץ הכלכלי עובד או שכללי הקונצנזוס תואמים בין צמתים. קוד חסין לתקלת זיכרון עדיין יכול לקבל בלוק שגוי באופן עקבי. הפרק הזה הוא מפרט מעבר ומפת מימוש: ממשקי המודולים בו הם סקיצות תכנון, ובסעיף 61.13 מובאת דוגמת Rust עצמאית ומצומצמת שקמפלנו ובדקנו בנפרד. היא אינה מימוש של המערכת המתוכננת כולה. <a class="ref" href="#ch61-ref-rust-modules" aria-label="מקור 5">[5]</a> <a class="ref" href="#ch61-ref-rust-errors" aria-label="מקור 4">[4]</a></p></section><section id="ch61-requirements" data-terms=""><h2>61.2 אילו תכונות נרצה לשמר ואילו נרצה לשנות?</h2>
+<p>נשמר את התכונה החשובה של המודל: קלט זהה ומצב קודם זהה חייבים להפיק בדיוק אותה תוצאת אימות ומצב חדש בכל צומת. נגדיר אותה כ־<code>transition(state, block) → Result(new_state, error)</code>. נרצה גם replay מה־genesis, דחייה אטומית של בלוק שגוי, וגבולות גודל לפני הקצאת זיכרון. איננו חייבים לשמר את JSON של Python, תגמול 50 לנצח או חשבונות במקום UTXO; שינוי שלהם יוגדר כגרסת פרוטוקול חדשה ולא כשינוי שקט ב־parser. <a href="07-distributed-systems.html">שכפול מכונת מצבים בפרק 7</a></p>
+<p>שני סוגי תאימות שונים: <em>תאימות פנימית</em> בין צמתי Rust של אותה גרסה, ו<em>תאימות בין־שפתית</em> למודל Python הקיים. אם נחליף את הסריאליזציה, hash של אותו אובייקט לוגי ישתנה ולכן שרשרת Python לא תתאים. אפשר לבחור שלב ראשון שמחקה את הבתים הקיימים לצורך בדיקה דיפרנציאלית, ואחריו שלב שני של פורמט בינארי חדש עם מזהה שרשרת ווקטורי בדיקה חדשים. מיזוג שני השלבים בלי סימון גרסה ייצור טעות קונצנזוס. <a href="04-bytes.html">חוזה בתים בפרק 4</a></p></section><section id="ch61-modules" data-terms=""><h2>61.3 חלוקה למודולים לפי גבולות אמון</h2>
+<div class="scroll" tabindex="0"><table><caption>טבלה 61.1. חלוקה מוצעת לפרויקט Rust עתידי</caption><thead><tr><th>מודול</th><th>קלט ופלט מרכזיים</th><th>מה אסור לו להחליט לבדו</th></tr></thead><tbody><tr><th><code>wire</code></th><td>בתים להודעה תחומה, או שגיאת פענוח</td><td>תקפות כלכלית של עסקה</td></tr><tr><th><code>crypto</code></th><td>digest, חתימה ואימות לפי פרמטרים מוגדרים</td><td>איזו חתימה מותרת בגובה מסוים</td></tr><tr><th><code>consensus</code></th><td>בלוק ומצב אבותיו לתוצאת אימות</td><td>מדיניות עדיפות עסקה מקומית</td></tr><tr><th><code>chainstate</code></th><td>ענפים תקפים והחלפת ראש פעיל</td><td>אמון בהצהרת עמית על יתרות</td></tr><tr><th><code>mempool</code></th><td>עסקאות תקינות להמתנה לפי מדיניות</td><td>שינוי כללי בלוק מחייבים</td></tr><tr><th><code>storage</code></th><td>רשומות, אינדקסים והתחייבות אטומית</td><td>החלטה שבלוק תקף רק מפני שנשמר</td></tr><tr><th><code>net</code></th><td>חיבורים, תורים ותזמון הודעות</td><td>אמון בעמית כמאמת קונצנזוס</td></tr></tbody></table></div>
+<p>חלוקה זו עושה את הגבולות גלויים. <code>net</code> מוסר בתים; <code>wire</code> מפענח אותם; <code>consensus</code> מקבל טיפוסים מפוענחים ומצב אבות; ורק <code>chainstate</code> רשאי להפעיל ענף חדש. המודול <code>storage</code> שומר החלטות תקפות אך לא ממציא אותן. ספר Rust מתאר מודולים כדרך לבודד ממשק ציבורי מפרטי מימוש, והבחירה כאן מיישמת את הרעיון על גבולות אבטחה. <a class="ref" href="#ch61-ref-rust-modules" aria-label="מקור 5">[5]</a></p></section><section id="ch61-types" data-terms=""><h2>61.4 טיפוסים שמונעים ערבוב ערכים</h2>
+<p>שני מערכים בני 32 בתים עשויים לייצג <code>BlockHash</code>, <code>TxId</code>, <code>PublicKey</code> או <code>MerkleRoot</code>. הם אינם ניתנים להחלפה רק כי אורכם שווה. בטיפוסי newtype נפרדים, המהדר ידרוש המרה מפורשת כשמנסים להציב מזהה עסקה בשדה הורה של בלוק. באופן דומה, <code>Amount</code> ביחידות הקטנות ביותר צריך להיות נפרד מ־<code>Height</code> ומ־<code>Nonce</code>, גם אם כולם מיוצגים פנימית כמספרים שלמים. <a href="04-bytes.html">מספרים ו־endianness בפרק 4</a></p>
+<p>בגבול הרשת מתחילים מ־<code>RawBytes</code>; אחריו <code>ParsedTx</code>; לאחר בדיקת צורה וחתימה מתקבל <code>AuthenticatedTx</code>; ורק אחרי בדיקת מצב מתקבל <code>ApplicableTx</code>. אין חובה ליצור ממש טיפוס נפרד לכל שלב, אך יש לשמור על הבחנה בממשק. שדה <code>signature: [u8; 64]</code> בגודל הנכון אינו הוכחה שחתימתו תקפה. טיפוס יכול לאכוף צורה, ואילו טענה קריפטוגרפית דורשת חישוב. <a href="14-ecdsa-schnorr.html">חתימה ואימות בפרק 14</a></p></section><section id="ch61-errors" data-terms=""><h2>61.5 שגיאות הן חלק מן הפרוטוקול התפעולי</h2>
+<p>ממשק כגון <code>fn decode(raw: &amp;[u8]) -&gt; Result&lt;Message, DecodeError&gt;</code> מחייב את הקורא לטפל באפשרות כשל. נגדיר שגיאות שונות ל־<code>TooLarge</code>, <code>Truncated</code>, <code>UnknownVersion</code>, <code>InvalidSignature</code>, <code>WrongParent</code> ו־<code>InsufficientFunds</code>. שגיאות <em>פענוח</em> יופיעו לפני אימות מצב; שגיאות <em>קונצנזוס</em> אחריו. ההבחנה מאפשרת מדידה ואכיפת גבולות בלי לבלבל בין הודעה פגומה לבין בלוק חוקי לענף אחר. <a class="ref" href="#ch61-ref-rust-errors" aria-label="מקור 4">[4]</a></p>
+<p><code>panic!</code> מתאים לשגיאת תכנות שאינה אמורה לקרות לפי אינווריאנטים פנימיים, לא למסלול שגרתי של קלט עוין. צומת שאפשר להפילו באמצעות מספר חסר או חתימה שגויה הוא צומת פגיע. עם זאת, החזרת <code>Result</code> בכל מקום אינה מספיקה: אסור להפוך כל שגיאה ל־"המשך כאילו הכול תקין". למשל, כשל בכתיבת מצב לדיסק מחייב לעצור או לעבור למצב מוגבל, לא לדווח לעמיתים שבלוק הופעל כאשר לא ניתן לשחזרו. <a class="ref" href="#ch61-ref-rust-errors" aria-label="מקור 4">[4]</a> <a href="53-security-engineering.html">טיפול בכשל בפרק 53</a></p></section><section id="ch61-arithmetic" data-terms=""><h2>61.6 חשבון שלם עם גבולות מפורשים</h2>
+<p>כמות כסף אינה <code>f64</code>. נשתמש ביחידות שלמות ונגדיר תקרת היצע וסכום עסקה בפרוטוקול. בעת עדכון יתרות נשתמש בפעולות <code>checked_sub</code> ו־<code>checked_add</code>, ונחזיר שגיאה אם יש חיסור מתחת לאפס או גלישה. אין להסתמך על ההבדל בין בדיקות overflow בתצורות build שונות, ואין להשתמש ב־<code>saturating_add</code> כדי "לפתור" גלישה: רוויה משנה את סכום הכסף המיוצג ומסתירה בלוק לא חוקי. <a class="ref" href="#ch61-ref-rust-u64" aria-label="מקור 7">[7]</a></p>
+<p>לדוגמה, אם היתרה היא 70 והעסקה מוציאה 25, חיסור מבוקר מחזיר 45. אם היתרה היא 20, אותה פעולה מחזירה כשל ולא יתרה עטופה. גם צבירת עמלות, סכומי outputs ותגמול כורה צריכה בדיקת overflow בכל צעד. המרת <code>u64</code> ל־<code>u32</code> לשדה wire קצר תשתמש בהמרה כושלת מפורשת, לא ב־<code>as</code> שמקצץ ביטים. <a class="ref" href="#ch61-ref-rust-tryfrom" aria-label="מקור 6">[6]</a></p></section><section id="ch61-encoding" data-terms=""><h2>61.7 סריאליזציה קנונית שאפשר לבדוק בתו־לתו</h2>
+<p>אם סכמת wire חדשה מגדירה <code>version: u8</code>, <code>height: u32</code> בסדר little-endian, <code>previous: [u8;32]</code>, <code>count: u16</code> ואז עסקאות, צריך לתעד את סדר השדות, טווח כל מספר, אורך כל שדה ומקרה של שדה לא מוכר. למשל גובה 258 מקודד בארבעה בתים כ־<code>02 01 00 00</code> ב־little-endian; ב־big-endian הרצף יהיה <code>00 00 01 02</code>. צומת שמחשב hash על הרצף הלא נכון יראה היסטוריה אחרת. <a href="04-bytes.html">קידוד מספרים בפרק 4</a></p>
+<p>מומלץ לדרוש ש־<code>decode(encode(x)) = x</code> עבור כל ערך חוקי, ובנוסף לדחות ייצוגים חלופיים של אותו ערך כאשר משתמשים בבתים לחתימה או hash. בדיקת round-trip לבדה אינה מספיקה: שני מקודדים שונים יכולים להחזיר את אותו אובייקט אך לחשב מזהי עסקה שונים. לכן שומרים וקטורים קבועים של בתים, digest ומזהה לכל גרסת פרוטוקול. גודל ההודעה נבדק לפני הקצאת רשימה לפי שדה <code>count</code>. <a href="59-build-python.html">JSON קנוני מוגבל בפרק 59</a></p></section><section id="ch61-crypto" data-terms=""><h2>61.8 קריפטוגרפיה: לבחור רכיב, לא לכתוב עקומה מחדש</h2>
+<p>מימוש Python הלימודי של BIP 340 נוח להסבר אך אינו מתאים להחזקת מפתחות אמיתיים. בגרסת Rust אמיתית נבחר ספרייה שנבדקה היטב לפרמטרי secp256k1 או לאלגוריתם אחר שהפרוטוקול דורש, ננעל את גרסת התלות ואת תצורת הפיצ'רים, ונאמת מול וקטורי תקן. הממשק צריך להפריד בין <code>sign(message_digest, secret)</code> בארנק לבין <code>verify(message_digest, signature, public)</code> בצומת. אימות אינו אמור לקבל כלל מפתח פרטי. <a class="ref" href="#ch61-ref-bip340" aria-label="מקור 1">[1]</a> <a class="ref" href="#ch61-ref-rust-cargo-deps" aria-label="מקור 2">[2]</a></p>
+<p>גם ספרייה טובה אינה מתקנת קלט חתימה שגוי. חייבים להגדיר אילו בתים נחתמים, איך מפרידים תחום שימוש, כיצד נוצר nonce חתימה, ומה קורה כאשר חותמים פעמיים על הודעות שונות עם nonce בעייתי. יש להגן על מפתחות בשכבת ארנק נפרדת: סוד בזיכרון, גיבוי, חתימה בחומרה, החלפת מפתח והפרדה בין רשתות. שימוש ב־<code>zeroize</code> או נעילת זיכרון אינו הבטחה שסוד מעולם לא הועתק; מודל האיום צריך לכלול swap, crash dumps וספריות תלויות. <a href="31-hd-wallets.html">גזירת מפתחות בפרק 31</a> <a href="32-hardware-wallets.html">Hardware Wallets בפרק 32</a></p></section><section id="ch61-validation" data-terms=""><h2>61.9 מסלול אימות עם נקודות התחייבות ברורות</h2>
+<p>נפרק קליטת בלוק לשבעה שלבים: (1) גבול בתים ומסגרת הודעה; (2) פענוח סכימה וגרסה; (3) בדיקת שדות שאינה דורשת מצב; (4) איתור הורה ושרשרת אבות; (5) בדיקות PoW וכלל קושי לפי ההורה; (6) אימות כל עסקה ומעבר מצב על עותק או יומן; (7) שמירת בלוק תקף והפעלת ענף לפי כלל הבחירה. שלב מוקדם יכול לחסוך עבודה, אך אסור לו לקבוע תקפות שהשלבים המאוחרים טרם הוכיחו. <a href="28-core-validation.html">מבנה אימות ב־Bitcoin Core בפרק 28</a></p>
+<p>רצף שגוי נפוץ הוא לכתוב תחילה את הבלוק לשרשרת הפעילה ואז לנסות לבטל חלקים אחרי כישלון עסקה. ביטול ידני עלול להשאיר יתרה, nonce או אינדקס שלא חזרו אחורה. עדיף להכין <code>StateDelta</code> ולבצע commit רק אם כולו תקף, או לנהל טרנזקציית אחסון עם rollback מוגדר. בעת reorg צריך להחיל undo לענף הישן ולהחיל ענף חדש, או לבנות מצב מאומת מחדש מנקודת snapshot. שתי הדרכים מחייבות בדיקת שוויון מצב בסוף. <a href="60-build-network.html">Reorg במודל הרשת</a></p></section><section id="ch61-work" data-terms=""><h2>61.10 מדוע כלל בחירה חייב להשוות עבודה ולא גובה?</h2>
+<p>במודל הקודם היעד קבוע, לכן כל בלוק תקף מוסיף יחידת עבודה צפויה דומה. כשיעד משתנה, שני בלוקים אינם שווי משקל. ענף בן שלושה בלוקים קלים אינו חייב לגבור על ענף בן שני בלוקים קשים. עבור יעד מספרי <code>T</code> יש להגדיר מדד עבודה לכל בלוק מתוך מרחב hash ותקרת היעד, לצבור אותו בדיוק של מספר שלם מספיק גדול ולבחור ענף לפי הסכום. אין לחשב זאת ב־float, משום שהשוואה בקצה יכולה להשתנות בין מימושים. <a href="21-blocks-pow.html">Target ועבודה מצטברת בפרק 21</a></p>
+<p>הכלל חייב גם להסדיר תרחיש שוויון: להשאיר ראש קיים, לבחור לפי סדר דטרמיניסטי, או להגדיר כלל אחר. שינוי tie-breaker יכול להשפיע על התנהגות רשת אך אינו הופך שני ענפים תקפים לפסולים. אם עוברים בעתיד ממודל חשבונות ל־UTXO, צריך להגדיר מחדש גם מעבר המצב וכללי הוצאה כפולה; אי אפשר להחליף רק מבנה אחסון. <a href="19-script.html">UTXO ובדיקת הוצאה בפרק 19</a></p></section><section id="ch61-storage" data-terms=""><h2>61.11 אחסון: נתונים מקוריים, אינדקסים ומצב נגזר</h2>
+<p>נפריד בין בלוקים מקוריים, אינדקס <code>hash → parent,height,work,status</code>, מצב פעיל הנגזר מן הבלוקים, נתוני undo ו־mempool שאפשר לבנות מחדש חלקית. ברמת האמת, בלוק שהתקבל מהרשת הוא ראיה שיש לבדוק, לא אמת רק מפני שנכתב לדיסק. snapshot מהיר של יתרות או UTXO הוא cache מאומת: בעת טעינה בודקים גרסה, hash התחייבות, נקודת עיגון, והאם הוא תואם למסלול בלוקים מוכר. <a href="05-data-structures.html#ch05-logs">לוגים ו־atomicity בפרק 5</a></p>
+<p>יש להגדיר סדר commit מול הודעה לעמיתים. אם הצומת הכריז שבלוק הופעל לפני שהכתיבה התמידה, כיבוי יכול להחזירו למצב ישן אף שעמיתים נסמכו על ההכרזה. גם <code>fsync</code> לקובץ אחד אינו בהכרח מבטיח שכל אינדקס וכותרת תיקייה שרדו יחד. נדרש תכנון התאוששות ברמת מערך הרשומות, עם תרחישי עצירה בכל גבול כתיבה. המודל בפרק 60 שומר רק ענף פעיל; גרסה הנדסית תידרש להחליט כמה ענפי צד ומידע mempool לשמר. <a href="60-build-network.html">Snapshot הלימודי</a></p></section><section id="ch61-concurrency" data-terms=""><h2>61.12 מקביליות בלי להפוך מצב קונצנזוס למרוץ</h2>
+<p>אפשר לפענח הודעות ולאמת חתימות בעובדים מקבילים, אך הפעלת בלוקים על אותו מצב חייבת סדר מוגדר. ארכיטקטורה אחת היא בעלות יחידה על <code>chainstate</code>: עובד רשת שולח הודעות בתור חסום, עובדי אימות מחשבים תוצאות טהורות, ורכיב מצב יחיד מחליט באיזה סדר להתחייב. כך נמנע מצב שבו שני חוטים מפחיתים אותה יתרה במקביל. Rust עוזרת לתפוס חלק משגיאות שיתוף הזיכרון בזמן קומפילציה, אך בחירת סדר עסקאות וראש ענף עדיין שאלה של פרוטוקול. <a class="ref" href="#ch61-ref-rust-concurrency" aria-label="מקור 3">[3]</a></p>
+<p>תור חייב להיות <em>מוגבל</em>. אם עמית שולח מהר יותר ממה שניתן לאמת, תור בלתי מוגבל הופך מתקפת רשת למחסור בזיכרון. מדיניות backpressure צריכה לקבוע אם מפסיקים לקרוא, דוחים הודעות, מנתקים עמית או נותנים קדימות לכותרות. כל החלטה משפיעה על זמינות ועל הוגנות; היא אינה חלק אוטומטי ממערכת הטיפוסים. <a href="06-networking.html">מגבלות משאבים בפרק 6</a></p></section><section id="ch61-testing" data-terms=""><h2>61.13 בדיקות מפרט, תכונה ודיפרנציאליות</h2>
+<p>בדיקת יחידה ל־<code>checked_add</code> חשובה, אך אינה מספיקה לצומת. נכין וקטורים קבועים של עסקה חתומה, קידוד wire, hash כותרת, Merkle root ובלוק שנדחה. לכל וקטור יישמרו <em>הבתים המדויקים</em>, לא רק אובייקט אחרי פענוח. נריץ רצפי פעולות ונבדוק אינווריאנטים: יתרה אינה שלילית, היצע משתנה רק לפי כלל תגמול, nonce אינו נסוג בענף פעיל, ו־replay של היסטוריה מאומתת מחזיר אותו מצב כמו ההפעלה המקורית. <a href="53-security-engineering.html">בדיקות תכונה בפרק 53</a></p>
+<p>אם גרסת Rust הראשונה אמורה לחקות את Python, נזין את שני המימושים באותם בתים ונשווה תוצאות דחייה, מצב ו־hash. הסכמה ביניהם אינה הוכחה שהם נכונים: ייתכן ששניהם מבוססים על אותה הנחה שגויה. לכן נכלול גם ערכים שחושבו ידנית, וקטורי BIP 340 רשמיים לחתימות, ומבחנים של שינוי בית אחד. בגרסה בינארית חדשה נשווה למפרט הפורמלי שלה, לא ל־JSON הישן. <a class="ref" href="#ch61-ref-bip340" aria-label="מקור 1">[1]</a> <a href="53-security-engineering.html">Differential testing</a></p>
+<p>דוגמת Rust הבאה מממשת רכיב תחום: פורמט wire קבוע בן 81 בתים ומעבר מצב חשבונות אטומי בזיכרון. היא בודקת מספרי רצף, יתרה וגלישה, ומכילה שמונה בדיקות יחידה. היא אינה מממשת חתימות, hashing, בלוקים מקושרים, כרייה, אחסון או רשת. לכן אין להתייחס אליה כצומת Blockchain או כארנק. אפשר להריץ את הקובץ בפני עצמו עם <code>rustc --edition 2021</code> או בפרויקט Cargo. <a href="59-build-python.html">השרשרת המלאה יותר ב־Python</a></p>
+<figure class="code-block"><div class="code-header"><span>state_transition.rs</span><button type="button" data-copy aria-label="העתקת הקוד">להעתיק</button></div><pre><code class="language-rust"><span class="tok-comment">//! A verified building block for chapter 61, NOT a blockchain or wallet.</span>
+<span class="tok-comment">//! Fixed-length wire format and an atomic in-memory account transition.</span>
+<span class="tok-comment">//! No signatures, hashing, mining, persistent storage, or network security.</span>
+
+<span class="tok-keyword">use</span> std::collections::BTreeMap;
+
+<span class="tok-keyword">const</span> VERSION: u8 = <span class="tok-number">1</span>;
+<span class="tok-keyword">const</span> WIRE_LEN: usize = <span class="tok-number">1</span> + <span class="tok-number">32</span> + <span class="tok-number">32</span> + <span class="tok-number">8</span> + <span class="tok-number">8</span>;
+<span class="tok-keyword">const</span> MAX_TXS: usize = <span class="tok-number">100</span>;
+
+#[<span class="tok-keyword">derive</span>(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+<span class="tok-keyword">struct</span> Address([u8; <span class="tok-number">32</span>]);
+
+#[<span class="tok-keyword">derive</span>(Clone, Copy, Debug, Eq, PartialEq)]
+<span class="tok-keyword">struct</span> Transfer {
+    from: Address,
+    to: Address,
+    amount: u64,
+    nonce: u64,
+}
+
+#[<span class="tok-keyword">derive</span>(Clone, Debug, Eq, PartialEq)]
+<span class="tok-keyword">enum</span> Error {
+    Length,
+    Version,
+    Amount,
+    TooManyTransfers,
+    WrongNonce,
+    InsufficientFunds,
+    Overflow,
+}
+
+<span class="tok-keyword">fn</span> encode(tx: Transfer) -&gt; Vec&lt;u8&gt; {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> out = Vec::with_capacity(WIRE_LEN);
+    out.push(VERSION);
+    out.extend_from_slice(&amp;tx.from.<span class="tok-number">0</span>);
+    out.extend_from_slice(&amp;tx.to.<span class="tok-number">0</span>);
+    out.extend_from_slice(&amp;tx.amount.to_le_bytes());
+    out.extend_from_slice(&amp;tx.nonce.to_le_bytes());
+    out
+}
+
+<span class="tok-keyword">fn</span> decode(raw: &amp;[u8]) -&gt; <span class="tok-keyword">Result</span>&lt;Transfer, Error&gt; {
+    <span class="tok-keyword">if</span> raw.len() != WIRE_LEN {
+        <span class="tok-keyword">return</span> <span class="tok-keyword">Err</span>(Error::Length);
+    }
+    <span class="tok-keyword">if</span> raw[<span class="tok-number">0</span>] != VERSION {
+        <span class="tok-keyword">return</span> <span class="tok-keyword">Err</span>(Error::Version);
+    }
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> from = [0u8; <span class="tok-number">32</span>];
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> to = [0u8; <span class="tok-number">32</span>];
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> amount = [0u8; <span class="tok-number">8</span>];
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> nonce = [0u8; <span class="tok-number">8</span>];
+    from.copy_from_slice(&amp;raw[<span class="tok-number">1</span>..<span class="tok-number">33</span>]);
+    to.copy_from_slice(&amp;raw[<span class="tok-number">33</span>..<span class="tok-number">65</span>]);
+    amount.copy_from_slice(&amp;raw[<span class="tok-number">65</span>..<span class="tok-number">73</span>]);
+    nonce.copy_from_slice(&amp;raw[<span class="tok-number">73</span>..<span class="tok-number">81</span>]);
+    <span class="tok-keyword">let</span> amount = u64::from_le_bytes(amount);
+    <span class="tok-keyword">if</span> amount == <span class="tok-number">0</span> {
+        <span class="tok-keyword">return</span> <span class="tok-keyword">Err</span>(Error::Amount);
+    }
+    <span class="tok-keyword">Ok</span>(Transfer {
+        from: Address(from),
+        to: Address(to),
+        amount,
+        nonce: u64::from_le_bytes(nonce),
+    })
+}
+
+#[<span class="tok-keyword">derive</span>(Clone, Debug, Default, Eq, PartialEq)]
+<span class="tok-keyword">struct</span> State {
+    balances: BTreeMap&lt;Address, u64&gt;,
+    next_nonce: BTreeMap&lt;Address, u64&gt;,
+}
+
+<span class="tok-keyword">fn</span> apply_block(before: &amp;State, transfers: &amp;[Transfer]) -&gt; <span class="tok-keyword">Result</span>&lt;State, Error&gt; {
+    <span class="tok-keyword">if</span> transfers.len() &gt; MAX_TXS {
+        <span class="tok-keyword">return</span> <span class="tok-keyword">Err</span>(Error::TooManyTransfers);
+    }
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> next = before.clone();
+    <span class="tok-keyword">for</span> tx <span class="tok-keyword">in</span> transfers {
+        <span class="tok-keyword">if</span> tx.amount == <span class="tok-number">0</span> {
+            <span class="tok-keyword">return</span> <span class="tok-keyword">Err</span>(Error::Amount);
+        }
+        <span class="tok-keyword">let</span> expected = next.next_nonce.get(&amp;tx.from).copied().unwrap_or(<span class="tok-number">0</span>);
+        <span class="tok-keyword">if</span> tx.nonce != expected {
+            <span class="tok-keyword">return</span> <span class="tok-keyword">Err</span>(Error::WrongNonce);
+        }
+        <span class="tok-keyword">let</span> available = next.balances.get(&amp;tx.from).copied().unwrap_or(<span class="tok-number">0</span>);
+        <span class="tok-keyword">let</span> remaining = available
+            .checked_sub(tx.amount)
+            .ok_or(Error::InsufficientFunds)?;
+        <span class="tok-keyword">let</span> recipient_balance = <span class="tok-keyword">if</span> tx.from == tx.to {
+            remaining
+        } <span class="tok-keyword">else</span> {
+            next.balances.get(&amp;tx.to).copied().unwrap_or(<span class="tok-number">0</span>)
+        };
+        <span class="tok-keyword">let</span> received = recipient_balance
+            .checked_add(tx.amount)
+            .ok_or(Error::Overflow)?;
+        <span class="tok-keyword">let</span> following_nonce = expected.checked_add(<span class="tok-number">1</span>).ok_or(Error::Overflow)?;
+        next.balances.insert(tx.from, remaining);
+        next.balances.insert(tx.to, received);
+        next.next_nonce.insert(tx.from, following_nonce);
+    }
+    <span class="tok-keyword">Ok</span>(next)
+}
+
+<span class="tok-keyword">fn</span> address(byte: u8) -&gt; Address {
+    Address([byte; <span class="tok-number">32</span>]) <span class="tok-comment">// Public teaching identifiers, not derived public keys.</span>
+}
+
+<span class="tok-keyword">fn</span> main() {
+    <span class="tok-keyword">let</span> alice = address(<span class="tok-number">1</span>);
+    <span class="tok-keyword">let</span> bob = address(<span class="tok-number">2</span>);
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> start = State::default();
+    start.balances.insert(alice, <span class="tok-number">100</span>);
+    start.balances.insert(bob, <span class="tok-number">10</span>);
+    <span class="tok-keyword">let</span> payment = Transfer { from: alice, to: bob, amount: <span class="tok-number">30</span>, nonce: <span class="tok-number">0</span> };
+    <span class="tok-keyword">let</span> decoded = decode(&amp;encode(payment)).expect(<span class="tok-string">&quot;locally encoded transfer&quot;</span>);
+    <span class="tok-keyword">let</span> end = apply_block(&amp;start, &amp;[decoded]).expect(<span class="tok-string">&quot;valid teaching example&quot;</span>);
+    println!(<span class="tok-string">&quot;Alice: {}, Bob: {}&quot;</span>, end.balances[&amp;alice], end.balances[&amp;bob]);
+}
+
+#[cfg(test)]
+<span class="tok-keyword">mod</span> tests {
+    <span class="tok-keyword">use</span> super::*;
+
+    <span class="tok-keyword">fn</span> initial() -&gt; (State, Address, Address) {
+        <span class="tok-keyword">let</span> alice = address(<span class="tok-number">1</span>);
+        <span class="tok-keyword">let</span> bob = address(<span class="tok-number">2</span>);
+        <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> state = State::default();
+        state.balances.insert(alice, <span class="tok-number">100</span>);
+        state.balances.insert(bob, <span class="tok-number">10</span>);
+        (state, alice, bob)
+    }
+
+    #[test]
+    <span class="tok-keyword">fn</span> fixed_wire_bytes_and_round_trip() {
+        <span class="tok-keyword">let</span> (_, alice, bob) = initial();
+        <span class="tok-keyword">let</span> tx = Transfer { from: alice, to: bob, amount: <span class="tok-number">258</span>, nonce: <span class="tok-number">7</span> };
+        <span class="tok-keyword">let</span> raw = encode(tx);
+        assert_eq!(raw.len(), WIRE_LEN);
+        assert_eq!(raw[<span class="tok-number">0</span>], <span class="tok-number">1</span>);
+        assert_eq!(&amp;raw[<span class="tok-number">65</span>..<span class="tok-number">73</span>], &amp;[<span class="tok-number">2</span>, <span class="tok-number">1</span>, <span class="tok-number">0</span>, <span class="tok-number">0</span>, <span class="tok-number">0</span>, <span class="tok-number">0</span>, <span class="tok-number">0</span>, <span class="tok-number">0</span>]);
+        assert_eq!(decode(&amp;raw), <span class="tok-keyword">Ok</span>(tx));
+    }
+
+    #[test]
+    <span class="tok-keyword">fn</span> malformed_wire_is_rejected() {
+        <span class="tok-keyword">let</span> (_, alice, bob) = initial();
+        <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> raw = encode(Transfer { from: alice, to: bob, amount: <span class="tok-number">1</span>, nonce: <span class="tok-number">0</span> });
+        assert_eq!(decode(&amp;raw[..<span class="tok-number">80</span>]), <span class="tok-keyword">Err</span>(Error::Length));
+        raw[<span class="tok-number">0</span>] = <span class="tok-number">2</span>;
+        assert_eq!(decode(&amp;raw), <span class="tok-keyword">Err</span>(Error::Version));
+        raw[<span class="tok-number">0</span>] = <span class="tok-number">1</span>;
+        raw[<span class="tok-number">65</span>..<span class="tok-number">73</span>].fill(<span class="tok-number">0</span>);
+        assert_eq!(decode(&amp;raw), <span class="tok-keyword">Err</span>(Error::Amount));
+    }
+
+    #[test]
+    <span class="tok-keyword">fn</span> ordered_payments_conserve_total() {
+        <span class="tok-keyword">let</span> (start, alice, bob) = initial();
+        <span class="tok-keyword">let</span> first = Transfer { from: alice, to: bob, amount: <span class="tok-number">30</span>, nonce: <span class="tok-number">0</span> };
+        <span class="tok-keyword">let</span> second = Transfer { from: bob, to: alice, amount: <span class="tok-number">5</span>, nonce: <span class="tok-number">0</span> };
+        <span class="tok-keyword">let</span> end = apply_block(&amp;start, &amp;[first, second]).unwrap();
+        assert_eq!((end.balances[&amp;alice], end.balances[&amp;bob]), (<span class="tok-number">75</span>, <span class="tok-number">35</span>));
+        assert_eq!(end.next_nonce[&amp;alice], <span class="tok-number">1</span>);
+        assert_eq!(end.next_nonce[&amp;bob], <span class="tok-number">1</span>);
+        assert_eq!(end.balances.values().map(|&amp;v| v <span class="tok-keyword">as</span> u128).sum::&lt;u128&gt;(), <span class="tok-number">110</span>);
+    }
+
+    #[test]
+    <span class="tok-keyword">fn</span> failed_second_payment_does_not_mutate_original() {
+        <span class="tok-keyword">let</span> (start, alice, bob) = initial();
+        <span class="tok-keyword">let</span> snapshot = start.clone();
+        <span class="tok-keyword">let</span> valid = Transfer { from: alice, to: bob, amount: <span class="tok-number">30</span>, nonce: <span class="tok-number">0</span> };
+        <span class="tok-keyword">let</span> invalid = Transfer { from: alice, to: bob, amount: <span class="tok-number">90</span>, nonce: <span class="tok-number">1</span> };
+        assert_eq!(apply_block(&amp;start, &amp;[valid, invalid]), <span class="tok-keyword">Err</span>(Error::InsufficientFunds));
+        assert_eq!(start, snapshot);
+    }
+
+    #[test]
+    <span class="tok-keyword">fn</span> repeat_nonce_is_rejected() {
+        <span class="tok-keyword">let</span> (start, alice, bob) = initial();
+        <span class="tok-keyword">let</span> tx = Transfer { from: alice, to: bob, amount: <span class="tok-number">1</span>, nonce: <span class="tok-number">0</span> };
+        assert_eq!(apply_block(&amp;start, &amp;[tx, tx]), <span class="tok-keyword">Err</span>(Error::WrongNonce));
+    }
+
+    #[test]
+    <span class="tok-keyword">fn</span> recipient_overflow_is_rejected() {
+        <span class="tok-keyword">let</span> (<span class="tok-keyword">mut</span> start, alice, bob) = initial();
+        start.balances.insert(alice, <span class="tok-number">1</span>);
+        start.balances.insert(bob, u64::MAX);
+        <span class="tok-keyword">let</span> tx = Transfer { from: alice, to: bob, amount: <span class="tok-number">1</span>, nonce: <span class="tok-number">0</span> };
+        assert_eq!(apply_block(&amp;start, &amp;[tx]), <span class="tok-keyword">Err</span>(Error::Overflow));
+        assert_eq!(start.balances[&amp;alice], <span class="tok-number">1</span>);
+    }
+
+    #[test]
+    <span class="tok-keyword">fn</span> self_transfer_keeps_balance_but_advances_nonce() {
+        <span class="tok-keyword">let</span> (start, alice, _) = initial();
+        <span class="tok-keyword">let</span> tx = Transfer { from: alice, to: alice, amount: <span class="tok-number">40</span>, nonce: <span class="tok-number">0</span> };
+        <span class="tok-keyword">let</span> end = apply_block(&amp;start, &amp;[tx]).unwrap();
+        assert_eq!(end.balances[&amp;alice], <span class="tok-number">100</span>);
+        assert_eq!(end.next_nonce[&amp;alice], <span class="tok-number">1</span>);
+    }
+
+    #[test]
+    <span class="tok-keyword">fn</span> block_count_is_bounded() {
+        <span class="tok-keyword">let</span> (start, alice, bob) = initial();
+        <span class="tok-keyword">let</span> tx = Transfer { from: alice, to: bob, amount: <span class="tok-number">1</span>, nonce: <span class="tok-number">0</span> };
+        assert_eq!(apply_block(&amp;start, &amp;vec![tx; MAX_TXS + <span class="tok-number">1</span>]), <span class="tok-keyword">Err</span>(Error::TooManyTransfers));
+    }
+}
+</code></pre></figure><p class="code-caption">דוגמה 61.1. קוד מקורי לספר · מקור: <bdi dir="ltr">examples/rust/state_transition.rs</bdi></p>
+<p>שימו לב שבדיקת <code>decode(encode(tx))</code> לבדה הייתה מפספסת החלפה שיטתית של סדר בתים. הבדיקה <code>fixed_wire_bytes_and_round_trip</code> דורשת במפורש שהמספר 258 יקודד כ־<code>02 01 00 00 00 00 00 00</code> בשדה little-endian. בדיקות אחרות בודקות ששגיאה בעסקה השנייה אינה משנה את המצב המקורי, ש־nonce חוזר נדחה, ושקבלת סכום אצל חשבון שערכו <code>u64::MAX</code> נדחית במקום לגלוש.</p></section><section id="ch61-fuzz" data-terms=""><h2>61.14 Fuzzing של parser ושל רצפי מצב</h2>
+<p>ל־<code>wire</code> נזין רצפי בתים אקראיים ומוטציות של הודעות חוקיות: אורך גדול, שדה חסר, קידוד כפול, מספר מחוץ לטווח ושדה count שאינו תואם לגוף. מאפיין בסיסי: כל קלט מסתיים בתוצאה או בשגיאה תחומה, ללא panic וללא צריכת זיכרון בלתי מוגבלת. ל־<code>consensus</code> ניצור רצפים של עסקה, בלוק, fork ו־reorg, ונשווה מצב לאחר replay. Fuzzer יעיל רק אם הוא מגיע לקוד העמוק; דחייה של כל קלט בבית הראשון אינה בודקת את מעבר המצב. <a href="53-security-engineering.html">Fuzzing ו־mutation testing בפרק 53</a></p>
+<p>שמרו corpus של כל קלט שגרם אי־התאמה. כשמתגלה באג, צמצמו אותו לווקטור קטן וקבוע והוסיפו בדיקת נסיגה. אם ההבדל נובע מפרשנות לא ברורה של המפרט, יש לתקן קודם את המפרט ולבדוק השפעה על צמתים שכבר פועלים. ב־Blockchain באג parser יכול להיות באג קונצנזוס כאשר שני מימושים מקבלים את אותם בתים אחרת. <a href="28-core-validation.html">כללי קונצנזוס וקוד אימות</a></p></section><section id="ch61-measure" data-terms=""><h2>61.15 מדידה לפני אופטימיזציה</h2>
+<p>נמדוד זמן פענוח ל־KB, אימות חתימות לשנייה, אימות בלוק לפי מספר עסקאות, replay ל־10,000 בלוקים, זמן reorg בעומק מוגדר, גודל DB וקצב צמיחת תור בתרחיש שידור. מודדים בנפרד נתיב חוקי ונתיב קלט עוין. אין טעם להציג "מהיר פי שניים" אם המימושים לא עיבדו אותם בתים ואותם כללים. benchmark יציין מכונה, גרסת compiler, פרופיל build, נתוני קלט וחציון או התפלגות, ולא מדידה יחידה. <a href="53-security-engineering.html">בדיקות עומס בפרק 53</a></p>
+<p>לדוגמה, caching של hash בלוק יכול לקצר אימות חוזר, אך חייבים לוודא שה־cache מבוטל כשגוף הבלוק משתנה. אם הטיפוס בלתי ניתן לשינוי אחרי יצירה, קל יותר להגן על הקשר הזה. אופטימיזציה של סריאליזציה שאינה משמרת byte-for-byte את הפורמט המחייב היא שינוי פרוטוקול, גם אם כל הבדיקות המקומיות של אותו מימוש עדיין עוברות. <a href="04-bytes.html">חוזה הבתים</a></p></section><section id="ch61-dependencies" data-terms=""><h2>61.16 שרשרת אספקת תוכנה היא חלק מהאבטחה</h2>
+<p>בחירת crate לקריפטוגרפיה, אחסון או רשת דורשת בדיקת תחזוקה, גרסה, רישוי, תגובת אבטחה וגבולות <code>unsafe</code>. <code>Cargo.lock</code> נועל גרסאות מדויקות לבנייה חוזרת של יישום; הוא אינו מוכיח שהגרסה בטוחה. יש להחזיק וקטורי בדיקה גם בעת עדכון תלות ולהשוות תוצרים בין builds. תיעוד Cargo מסביר את תפקידו של קובץ הנעילה ואת תהליך עדכון התלויות. <a class="ref" href="#ch61-ref-rust-cargo-deps" aria-label="מקור 2">[2]</a></p>
+<p>תהליך שחרור יתעד hash של המקור, תלות נעולה, פרופיל build ומבחנים שעברו. לפני שימוש בכסף אמיתי נדרשות ביקורת קוד, בדיקות תאימות בין צמתים, fuzzing ממושך, תרגילי התאוששות ותוכנית שדרוג. אלה פעולות תפעוליות וחברתיות, לא תכונה של שפת התכנות. <a href="26-bitcoin-governance.html">Governance ושחרורים בפרק 26</a></p></section><section id="ch61-figure" data-terms=""><h2>61.17 תרשים מסלול האמון במימוש הנדסי</h2>
+<figure class="dg"><div class="dgb"><ol class="fl wrap w3"><li class="k4"><div><b>בתים מעמית</b></div></li><li class="k1"><div><b>גבולות גודל</b></div></li><li class="k1"><div><b>פענוח סכימה</b></div></li><li class="k1"><div><b>אימות כללים</b></div></li><li class="k2"><div><b>Commit מצב</b></div></li><li class="k3"><div><b>פרסום ראש</b></div></li></ol></div><figcaption>תרשים 61.1. כל מעבר מוסיף טענה שאפשר לסמוך עליה; דילוג על שלב הופך נתונים לא מאומתים למצב פעיל.</figcaption></figure></section><section id="ch61-review" data-terms=""><h2>61.18 מה עדיין חסר לפני מערכת אמיתית?</h2>
+<p>גם אחרי מודולים, טיפוסים ובדיקות, יש להכריע במודל UTXO או חשבונות, כללי עמלה, שינוי קושי, תגמול, מניעת spam, סנכרון ממושך, הגנת DoS, פרוטוקול שדרוג, כלי ארנק, גיבוי וספריית קריפטוגרפיה מתוחזקת. צריך לתעד האם צומת חדש מאמת מן genesis או מקבל snapshot עם הנחות אמון, ומה קורה כשהדיסק מלא או הרשת מופרדת. שום פרק בודד אינו הופך את דוגמת Python למטבע שניתן להפקיד בו ערך. <a href="53-security-engineering.html">אבטחת מערכת שלמה</a></p>
+<p>תרגיל תכנון: כתבו מפרט בתים של בלוק אחד, טבלת שגיאות ומבחן replay. אחר כך שאלו עמית שיכתוב parser עצמאי רק מן המפרט. אם הוא מקבל hash שונה, אל "תתקנו" את הבדיקה עד שתמצאו את חוסר ההגדרה. זהו הרגע שבו מערכות מבוזרות נעשות הנדסה: ההסכמה תלויה בבתים, בסדר ובגבולות מדויקים שכל צומת יכול ליישם. <a href="64-research.html">שחזור מחקר ומפרט בפרק הבא במחקר</a></p></section><section id="ch61-sources" data-terms=""><h2>מקורות והעמקה</h2><p>סקירת המקורות לפרק תועדה ב־29.10.2026; תאריך בדיקה מאוחר יותר מופיע ליד מקור שנוסף לאחר מכן. ההפניות תומכות בטענות הסמוכות להן; קטעי קוד חיצוניים מסומנים ומיוחסים בנפרד. יתר הדוגמאות, התרשימים והתרגילים מקוריים. אין בפרק נתוני שוק חיים.</p><ol><li id="ch61-ref-bip340"><a dir="auto" href="https://github.com/bitcoin/bips/blob/master/bip-0340.mediawiki" rel="noreferrer">BIP340: Schnorr Signatures for secp256k1</a><span class="source-note">Pieter Wuille, Jonas Nick, Tim Ruffing · Assigned 2020-01-19; accessed 2026-10-18 · נבדק: 2026-10-18</span><span class="source-note">נבדקו Default Signing, Verification, קידודי x-only והודעות באורך משתנה. מקור מתעדכן; אין כאן קביעה של גרסת Bitcoin Core.</span></li><li id="ch61-ref-rust-cargo-deps"><a dir="auto" href="https://doc.rust-lang.org/cargo/guide/dependencies.html" rel="noreferrer">Dependencies — The Cargo Book</a><span class="source-note">The Rust Project · reviewed 2026-10-29 · נבדק: 2026-10-29</span><span class="source-note">תלויות, נעילת גרסאות ועדכון Cargo.lock.</span></li><li id="ch61-ref-rust-concurrency"><a dir="auto" href="https://doc.rust-lang.org/book/ch16-00-concurrency.html" rel="noreferrer">Fearless Concurrency — The Rust Programming Language</a><span class="source-note">The Rust Project · reviewed 2026-10-29 · נבדק: 2026-10-29</span><span class="source-note">מערכת בעלות, טיפוסים ושיתוף זיכרון; אינה מבטיחה לוגיקת קונצנזוס נכונה.</span></li><li id="ch61-ref-rust-errors"><a dir="auto" href="https://doc.rust-lang.org/book/ch09-00-error-handling.html" rel="noreferrer">Error Handling — The Rust Programming Language</a><span class="source-note">The Rust Project · reviewed 2026-10-29 · נבדק: 2026-10-29</span><span class="source-note">הבחנה בין Result לשגיאות recoverable לבין panic.</span></li><li id="ch61-ref-rust-modules"><a dir="auto" href="https://doc.rust-lang.org/book/ch07-00-managing-growing-projects-with-packages-crates-and-modules.html" rel="noreferrer">Packages, Crates, and Modules — The Rust Programming Language</a><span class="source-note">The Rust Project · reviewed 2026-10-29 · נבדק: 2026-10-29</span><span class="source-note">מודולים וגבולות ממשק; הארכיטקטורה המוצעת בפרק מקורית.</span></li><li id="ch61-ref-rust-tryfrom"><a dir="auto" href="https://doc.rust-lang.org/core/convert/trait.TryFrom.html" rel="noreferrer">TryFrom in core::convert</a><span class="source-note">The Rust Project · reviewed 2026-10-29 · נבדק: 2026-10-29</span><span class="source-note">המרות מספריות שעשויות להיכשל.</span></li><li id="ch61-ref-rust-u64"><a dir="auto" href="https://doc.rust-lang.org/std/primitive.u64.html#method.checked_add" rel="noreferrer">u64 primitive — checked arithmetic</a><span class="source-note">The Rust Project · Rust std 1.99.1; reviewed 2026-10-29 · נבדק: 2026-10-29</span><span class="source-note">checked_add ו־checked_sub; תכנון Amount בפרק הוא הצעה מקורית.</span></li></ol></section></div><aside class="rail"><details open><summary>בפרק הזה</summary><ol><li><a href="#ch61-goal">61.1 מה בדיוק פירוש &quot;מעבר ל־Rust&quot;?</a></li><li><a href="#ch61-requirements">61.2 אילו תכונות נרצה לשמר ואילו נרצה לשנות?</a></li><li><a href="#ch61-modules">61.3 חלוקה למודולים לפי גבולות אמון</a></li><li><a href="#ch61-types">61.4 טיפוסים שמונעים ערבוב ערכים</a></li><li><a href="#ch61-errors">61.5 שגיאות הן חלק מן הפרוטוקול התפעולי</a></li><li><a href="#ch61-arithmetic">61.6 חשבון שלם עם גבולות מפורשים</a></li><li><a href="#ch61-encoding">61.7 סריאליזציה קנונית שאפשר לבדוק בתו־לתו</a></li><li><a href="#ch61-crypto">61.8 קריפטוגרפיה: לבחור רכיב, לא לכתוב עקומה מחדש</a></li><li><a href="#ch61-validation">61.9 מסלול אימות עם נקודות התחייבות ברורות</a></li><li><a href="#ch61-work">61.10 מדוע כלל בחירה חייב להשוות עבודה ולא גובה?</a></li><li><a href="#ch61-storage">61.11 אחסון: נתונים מקוריים, אינדקסים ומצב נגזר</a></li><li><a href="#ch61-concurrency">61.12 מקביליות בלי להפוך מצב קונצנזוס למרוץ</a></li><li><a href="#ch61-testing">61.13 בדיקות מפרט, תכונה ודיפרנציאליות</a></li><li><a href="#ch61-fuzz">61.14 Fuzzing של parser ושל רצפי מצב</a></li><li><a href="#ch61-measure">61.15 מדידה לפני אופטימיזציה</a></li><li><a href="#ch61-dependencies">61.16 שרשרת אספקת תוכנה היא חלק מהאבטחה</a></li><li><a href="#ch61-figure">61.17 תרשים מסלול האמון במימוש הנדסי</a></li><li><a href="#ch61-review">61.18 מה עדיין חסר לפני מערכת אמיתית?</a></li><li><a href="#ch61-sources">מקורות והעמקה</a></li></ol></details><div class="notes live"></div></aside></div><footer class="cfoot"><button class="done" data-complete="61" aria-pressed="false">לסמן שקראתי</button><a class="next" href="62-quantum.html"><small>הפרק הבא</small>מחשוב קוונטי וקריפטוגרפיה עתידית</a><a class="prev" href="60-build-network.html">הפרק הקודם: מערכת מרובת צמתים</a></footer></article><script type="application/json" id="terms">{}</script></main>
+<dialog id="menu" aria-label="כל הפרקים"></dialog>
+<dialog id="search" aria-label="חיפוש"><form method="dialog"><label class="sr" for="q">חיפוש בספר</label><input id="q" type="search" placeholder="מושג, ביטוי או שם" autocomplete="off"><button>סגירה</button></form><div class="hits" aria-live="polite"></div></dialog>
+<div class="toast" role="status"></div><div class="pop" hidden></div><script src="../assets/chapters.js" defer></script><script src="../assets/app.js" defer></script></body></html>

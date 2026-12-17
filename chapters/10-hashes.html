@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl" data-root="../"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>פונקציות Hash ו־Commitments | הנדסת מערכות קריפטו</title><meta name="description" content="מהבתים של SHA-256 אל הוכחות הכללה והתחייבויות: מה התקציר מוכיח, ואילו הנחות נשארות מחוץ לו."><meta property="og:title" content="פונקציות Hash ו־Commitments | הנדסת מערכות קריפטו"><meta property="og:description" content="מהבתים של SHA-256 אל הוכחות הכללה והתחייבויות: מה התקציר מוכיח, ואילו הנחות נשארות מחוץ לו."><meta name="theme-color" content="#1a1846"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%231a1846' d='M0 0h32v32H0z'/%3E%3Cpath fill='%238f9bff' d='M5 5h6v6H5zM21 5h6v6h-6zM13 13h6v6h-6zM5 21h6v6H5z'/%3E%3Cpath fill='%23ffd23f' d='M13 5h6v6h-6zM21 21h6v6h-6z'/%3E%3C/svg%3E"><link rel="stylesheet" href="../assets/style.css">
+<script>try{if(localStorage.getItem('ce:sheet')==='dark')document.documentElement.dataset.sheet='dark'}catch(e){}</script></head>
+<body data-view="chapter"><a class="skip" href="#main">דילוג לתוכן</a>
+<header class="top"><a class="brand" href="../index.html">הנדסת מערכות קריפטו</a><span class="now"></span><nav><a href="../glossary.html">מילון</a><button data-open="menu">כל הפרקים</button><button data-open="search" aria-keyshortcuts="Control+K Meta+K">חיפוש</button></nav><div class="progress"></div></header>
+<main id="main"><article id="chapter" data-chapter="10"><header class="chead"><p class="part">פרק 10, מתמטיקה וקריפטוגרפיה</p><h1>פונקציות Hash ו־Commitments</h1><p class="lead">מהבתים של SHA-256 אל הוכחות הכללה והתחייבויות: מה התקציר מוכיח, ואילו הנחות נשארות מחוץ לו.</p>
+<div class="brief"><div><h2>בסיום הפרק תוכלו</h2><ul><li>להפריד בין מקור, מקור שני והתנגשות</li><li>לעקוב אחרי ריפוד, לוח מילים וסבבי SHA-256</li><li>לבנות ולאמת הוכחת Merkle עם קידוד מוגדר</li><li>להבחין בין התחייבות, אימות וזמינות נתונים</li></ul></div><div><h2>לפני שמתחילים</h2><p><a href="04-bytes.html">4. מביטים להודעות פרוטוקול</a><a href="08-mathematics.html">8. המתמטיקה הדרושה</a><a href="09-cryptography.html">9. מטרות הקריפטוגרפיה</a></p><p class="facts">19 דקות קריאה. טיוטה ערוכה, מהדורה 0.1. סקירת מקורות: 18.10.2026.</p></div></div></header><section id="ch10-definition" class="has-lab"><div class="txt"><h2>10.1 תקציר קבוע למידע שאורכו משתנה</h2>
+<p><a class="term" data-term="cryptographic-hash" href="../glossary.html#glossary-cryptographic-hash">פונקציית גיבוב קריפטוגרפית</a> היא פונקציה דטרמיניסטית שממפה מחרוזת קלט לתקציר באורך קבוע, עם דרישות קושי מוגדרות. נסמן H(m). אותה מחרוזת בתים נותנת תמיד אותו תקציר. שינוי ייצוג, קידוד או תו סוף שורה משנה את הקלט, גם אם אדם חושב שקרא &quot;אותו מסמך&quot;.</p>
+<p>האנלוגיה לטביעת אצבע מועילה כשמשווים מסמך לתקציר מהימן שכבר שמרנו. היא מסוכנת אם מסיקים שלכל מסמך קיימת טביעה ייחודית במובן מתמטי. כאשר מספר הקלטים גדול ממספר הפלטים, בהכרח יש קלטים שונים בעלי אותו תקציר. המטרה הקריפטוגרפית היא להקשות על מציאתם, לא לבטל את קיומם.</p>
+<p>SHA-256 מחזירה 256 ביטים, שהם 32 בתים. תצוגה הקסדצימלית דורשת 64 תווים, מפני שכל תו מייצג ארבעה ביטים. אלו אינם 64 בתי הפלט המקורי. אם נעביר את הטקסט ההקסדצימלי שוב לפונקציה, נגַבב את תווי התצוגה, לא את 32 הבתים שהיא מייצגת.</p>
+<p>גיבוב אינו דחיסה שנועדה לשחזור. הוא אינו מכיל עותק מקוצר שממנו אפשר לשחזר כל קובץ. גם אינו הצפנה: אין מפתח פענוח שמחזיר את המקור. עם זאת, אין להסיק שגיבוב מסתיר קלט קל לניחוש. אם האפשרויות הן כן ולא, אפשר לחשב את שני התקצירים ולזהות איזה מהם התקבל.</p>
+<p>בניגוד לפונקציית hash בטבלת גיבוב בפרק 5, כאן מתחשבים ביריב שבוחר קלטים במכוון. פונקציה מהירה שמפזרת היטב מפתחות רגילים אינה בהכרח עמידה בפניו. למשל סכום כל הבתים מודולו 256 משתנה כשמחליפים בית אחד, אבל אפשר להוסיף 1 לבית אחד ולחסר 1 מאחר ולשמר את הסכום.</p>
+</div><div class="side"><div class="lab lab-avalanche" data-lab="avalanche"></div><aside class=notes><p><b>פונקציית גיבוב קריפטוגרפית</b> מיפוי דטרמיניסטי של קלט לתקציר קבוע, עם דרישות קושי כגון עמידות למציאת מקור ולהתנגשויות.</p></aside></div></section><section id="ch10-goals" class=""><div class="txt"><h2>10.2 שלוש מטרות תקיפה, שלוש שאלות שונות</h2>
+<p><a class="term" data-term="preimage-resistance" href="../glossary.html#glossary-preimage-resistance">עמידות למציאת מקור</a> עוסקת במצב שבו ניתן יעד y ומחפשים קלט x שעבורו H(x)=y. אין דרישה לשחזר דווקא מסמך מקורי מסוים; כל מקור מתאים עשוי להספיק להתקפה. צריך להגדיר כיצד נבחר היעד. יעד שנגזר מסיסמה נפוצה אינו שקול ליעד בעל אי־ודאות גבוהה מבחינת היריב.</p>
+<p><a class="term" data-term="second-preimage-resistance" href="../glossary.html#glossary-second-preimage-resistance">עמידות למציאת מקור שני</a> מתחילה מקלט x ידוע. מחפשים x′ שונה ממנו עם אותו תקציר. זהו מודל טבעי כשפורסם מסמך ויריב רוצה להחליף אותו במסמך אחר בלי לשנות את הערך שכבר נקבע.</p>
+<p><a class="term" data-term="collision-resistance" href="../glossary.html#glossary-collision-resistance">עמידות להתנגשויות</a> מאפשרת ליריב לבחור את שני הקלטים. הוא צריך למצוא x≠x′ כך ש־H(x)=H(x′), בלי תקציר יעד נתון. החופש לבחור את שני הצדדים הופך את המשימה לשונה. מסמך חלופי לתקציר קיים ושני מסמכים שהוכנו מראש אינם אותה התקפה. <a class="ref" href="#ch10-ref-boneh-shoup" aria-label="מקור 1">[1]</a></p>
+<div class="scroll" tabindex="0"><table><thead><tr><th>מטרה</th><th>מה נתון?</th><th>מה מוצאים?</th><th>קנה מידה כללי אידאלי</th></tr></thead><tbody>
+<tr><td>Preimage</td><td>תקציר יעד</td><td>מקור כלשהו ליעד</td><td>בערך 2ⁿ ניסיונות</td></tr>
+<tr><td><bdi dir="ltr">Second preimage</bdi></td><td>קלט מסוים</td><td>קלט אחר לאותו תקציר</td><td>בערך 2ⁿ במודל הבסיסי</td></tr>
+<tr><td>Collision</td><td>פונקציה</td><td>זוג קלטים שונים</td><td>בערך 2ⁿᐟ² דגימות</td></tr>
+</tbody></table></div>
+<p>n הוא מספר ביטי הפלט. אלה קני מידה של התקפות כלליות במודל התנהגות אידאלי, לא הוכחת חסם תחתון לכל פונקציה באורך n. מבנה פונקציה, אורך הודעות חריג, יעדים מרובים ומודל מחשוב שונה עשויים לשנות ניתוח. בפרקי המחקר נבחן הנחות ומתקפות באופן מפורט יותר.</p>
+<p>עבור פלט בן 256 ביטים, חיפוש זוג מתנגש אינו מתואר כמאמץ של 256 ביטים אלא כקנה מידה כללי של 128 ביטים. חיתוך תקציר ל־64 ביטים משאיר רק קנה מידה של 32 ביטים לחיפוש התנגשות. קיצור מזהה לצורכי תצוגה אינו משנה את הפלט המלא, אבל בדיקה שמשווה רק את הקיצור מחלישה את התנאי עצמו.</p>
+<p>ב־2017 פרסמו חוקרי Google ו־CWI שני קובצי PDF שונים בעלי אותו תקציר SHA-1. זו הדגמה מעשית של <em>התנגשות</em>; היא אינה הוכחה שאפשר למצוא מקור לכל תקציר SHA-1 נתון או לשבור באותו אופן את SHA-256. סוג הניצחון חשוב לא פחות משם האלגוריתם.<a class="ref" href="#ch10-ref-shattered2017" aria-label="מקור 8">[8]</a></p>
+</div><div class="side"><aside class=notes><p><b>עמידות למציאת מקור</b> קושי למצוא קלט לתקציר יעד נתון, בהתאם למודל בחירת היעד.</p><p><b>עמידות למציאת מקור שני</b> קושי למצוא קלט אחר בעל אותו תקציר כמו קלט נתון.</p><p><b>עמידות להתנגשויות</b> קושי למצוא זוג קלטים שונים בעלי אותו תקציר, גם כשהיריב בוחר את שניהם.</p></aside></div></section><section id="ch10-birthday" class="has-lab"><div class="txt"><h2>10.3 יום ההולדת: למה זוג קל יותר מיעד?</h2>
+<p>נחזור למרחב אחיד בן N=2ⁿ תוצאות. אחרי q קלטים שונים שנראים מבחינת התקציר כדגימות עצמאיות, יש q(q−1)/2 זוגות אפשריים. לכן חסם האיחוד הוא <bdi dir="ltr">P(collision)≤min(1,q(q−1)/(2N))</bdi>. התוצאה נעשית משמעותית כאשר q קרוב לשורש N, משום שמספר הזוגות גדל ריבועית.</p>
+<p>למשל, נקצץ תקציר צעצוע ל־16 ביטים. יש 65,536 פלטים, אך כ־301 דגימות כבר נותנות הסתברות קרובה לחצי להתנגשות לפי קירוב יום ההולדת. לעומת זאת, 301 ניסיונות למצוא תקציר יעד מסוים נותנים בקירוב 301/65,536, פחות מחצי אחוז. ההבדל אינו במחשב אלא במשימה.</p>
+<p>אפשר לגלות התנגשות באמצעות טבלה מתקציר לקלט הראשון שנתן אותו. עבור כל קלט חדש בודקים אם התקציר כבר נשמר; אם כן, משווים את הקלטים עצמם. הכנסת אותו קלט פעמיים אינה התנגשות. המימוש הפשוט משתמש בזיכרון בסדר גודל של מספר הדגימות; קיימות שיטות אחרות עם פשרות זמן וזיכרון, ולכן הטבלה אינה מגדירה את כל מרחב המתקפות.</p>
+<p>אפקט מפולת — שינוי נרחב בפלט בעקבות שינוי קטן בקלט — הוא תכונת ערבוב אינטואיטיבית, לא תחליף להגדרות קושי. פונקציה יכולה להפוך הרבה ביטים ולהיות קלה מאוד להיפוך. גם צילום של שני תקצירים שנראים שונים אינו בדיקת אבטחה. בדיקות סטטיסטיות יכולות לחשוף תקלות מסוימות, אך אינן מוכיחות עמידות קריפטוגרפית.</p>
+<p>ההסתברות אינה אומרת שבלוק אחד או קובץ אחד יגרמו לתקלה כלשהי באופן מיידי. היא מספקת דרך לחשוב על מספר האובייקטים, סוג ההשוואה ותקציב היריב. כשננתח מזהי עסקאות או התחייבויות, נצטרך לשאול איזו משימת חיפוש באמת רלוונטית למערכת.</p>
+</div><div class="side"><div class="lab lab-birthday" data-lab="birthday"></div></div></section><section id="ch10-bytes" class=""><div class="txt"><h2>10.4 מה בדיוק נכנס לפונקציה?</h2>
+<p>הקלט <bdi dir="ltr">b&quot;abc&quot;</bdi> מורכב משלושה בתים: <bdi dir="ltr">61 62 63</bdi>. SHA-256 שלו הוא <bdi dir="ltr">ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad</bdi>. לעומת זאת, הטקסט &quot;616263&quot; מורכב משישה תווי ASCII, והטקסט &quot;abc&quot; בתוספת ירידת שורה מורכב מארבעה בתים. שלוש הקריאות שונות.</p>
+<p>ב־Unicode יכולה להיות גם עמימות חזותית: אות עם סימן משולב ואות מיוצגת כצירוף קוד אחר עשויות להיראות דומות. הפונקציה אינה יודעת שפה או נרמול. אם הפרוטוקול דורש נרמול, עליו להגדיר אותו לפני הגיבוב; אין לבצע תיקון שרירותי בזמן האימות. פרק 4 פירט מדוע קידוד קנוני הוא החלטת פרוטוקול.</p>
+<p>גם חיבור שדות אינו פעולה תמימה. נסמן חיבור בתים באמצעות ∥. הקידודים <bdi dir="ltr">&quot;ab&quot;∥&quot;c&quot;</bdi> ו־<bdi dir="ltr">&quot;a&quot;∥&quot;bc&quot;</bdi> זהים. אין כאן התנגשות בפונקציה: הקלטים שלה שווים. צריך שדות באורך קבוע, קידוד אורכים או פורמט אחר שמבטיח פירוש יחיד.</p>
+<p>אם מפרט דורש שתי הפעלות גיבוב, נחשב <bdi dir="ltr">H(H(m))</bdi> כאשר הקלט להפעלה השנייה הוא התקציר הבינארי, אלא אם הוגדר אחרת. אין בכך הבטחה שמספר &quot;ביטי האבטחה&quot; הוכפל. מספר הפלטים עדיין 2²⁵⁶ כשכל הפעלה היא SHA-256; התועלת והגבולות תלויים במבנה ובהקשר.</p>
+<p>ב־Bitcoin מופיע לעיתים <span dir="ltr">SHA256(SHA256(m))</span>. נטען לפעמים שהבחירה נועדה לצמצם סיכוני Length Extension של SHA-256, אך אין בידינו מקור ראשוני שקובע שזו הייתה כוונת Satoshi; לכן זו לכל היותר השערה על מניע היסטורי, ולא הסבר מוכח לבחירה. מה שאפשר לבדוק הוא התנהגות המבנה: מי שיודע רק את התקציר החיצוני אינו מקבל ממנו את מצב ה־SHA-256 הפנימי שנדרש למתקפת הארכת־אורך פשוטה מן הסוג שתואר לעיל.</p>
+<p>בספר הזה כל דוגמה תציין אם היא מדברת על בתים, מספרים או תצוגה. בהמשך, כשנעסוק ב־Bitcoin, נוסיף את כללי סדר הבתים והסריאליזציה של אותו פרוטוקול. אין לייבא כללי תצוגה של Block Explorer לתוך אלגוריתם בלי לבדוק מה השרת באמת מחשב.</p>
+</div><div class="side"></div></section><section id="ch10-padding" class="has-lab"><div class="txt"><h2>10.5 SHA-256: מהודעה לבלוקים</h2>
+<p>נשתמש בהגדרה של SHA-256 ב־FIPS 180-4, מהדורת אוגוסט 2015. זו קביעה של מפרט לצורך השחזור, לא טענה שכל משפחת SHA זהה. SHA-256 מעבדת בלוקים בני 512 ביטים ומשמרת מצב של שמונה מילים בנות 32 ביטים. המונח בלוק כאן מתייחס ליחידת עיבוד בתוך פונקציית גיבוב, לא לבלוק בשרשרת. <a class="ref" href="#ch10-ref-fips1804" aria-label="מקור 2">[2]</a></p>
+<p>לפני העיבוד מוסיפים להודעה ביט 1, אחריו מספיק אפסים, ולבסוף אורך מקורי בן 64 ביטים. אם אורך ההודעה המקורי הוא ℓ ביטים, מספר האפסים k נבחר כמספר הלא־שלילי הקטן ביותר שעבורו <bdi dir="ltr">ℓ+1+k≡448 (mod 512)</bdi>. הוספת 64 ביטי האורך מביאה לכפולה של 512. התחום במפרט הוא ℓ קטן מ־2⁶⁴.</p>
+<p>המעבדה שלנו מקבלת הודעות באורך שלם של בתים בלבד. לכן ביט ה־1 הראשון נכתב כבית 0x80, שכבר מכיל אחריו שבעה אפסים. במקרה &quot;abc&quot; האורך הוא 24 ביטים: נכתוב <bdi dir="ltr">61 62 63 80</bdi>, אחריהם 52 בתי אפס, ואז שמונה בתים המייצגים 24 ב־big-endian. מתקבל בלוק יחיד של 64 בתים.</p>
+<p>עבור 55 בתי קלט, הבית 0x80 ושדה האורך עדיין נכנסים לבלוק אחד. עבור 56 בתי קלט כבר אין מקום לשניהם, ולכן נדרשים שני בלוקים. זהו גבול חשוב לבדיקה: קוד שעובד רק על &quot;abc&quot; עשוי לטעות בדיוק במעבר הזה.</p>
+<p>הריפוד אינו שדה שנשלח תמיד בקובץ המקורי; הוא חלק מהגדרת החישוב. אורך המקור נמדד לפני הוספתו. כתיבת מספר הבתים במקום מספר הביטים, או קידוד האורך בסדר הפוך, תיתן פונקציה אחרת גם אם שאר הסבבים נכונים.</p>
+</div><div class="side"><div class="lab lab-padding" data-lab="padding"></div></div></section><section id="ch10-schedule" class=""><div class="txt"><h2>10.6 מילים, סיבובים ותזמון ההודעה</h2>
+<p>כל בלוק מפורש תחילה כ־16 מילים בנות 32 ביטים ב־big-endian. מן המילים האלה מחשבים סדרה של 64 מילים W₀ עד W₆₃. המילים הנוספות אינן עוד קלט מן הרשת; הן תוצאה דטרמיניסטית של ערבוב מילים קודמות.</p>
+<p>נגדיר ROTR(x,r) כסיבוב של מילה ימינה ב־r מקומות: הביטים שיצאו מן הקצה חוזרים לצד השני. לעומתה SHR(x,r) היא הזזה לוגית ימינה שמכניסה אפסים. למשל במילה בת שמונה ביטים, סיבוב ימינה של 10000001 נותן 11000000; הזזה נותנת 01000000. ב־SHA-256 רוחב המילה הוא 32, לא שמונה.</p>
+<div class="formula" role="math" aria-label="פונקציות הסיגמא הקטנות והרחבת לוח המילים">σ₀(x) = ROTR(x,7) ⊕ ROTR(x,18) ⊕ SHR(x,3)<br>σ₁(x) = ROTR(x,17) ⊕ ROTR(x,19) ⊕ SHR(x,10)<br>Wₜ = Wₜ₋₁₆ + σ₀(Wₜ₋₁₅) + Wₜ₋₇ + σ₁(Wₜ₋₂) mod 2³²</div>
+<p>הנוסחה האחרונה חלה עבור t בין 16 ל־63. הסימן ⊕ הוא XOR, לא חיבור רגיל. לעומת זאת הסימן + הוא חיבור שלמים עם השלכת נשיאה מעבר ל־32 ביטים. ערבוב שתי הפעולות חשוב: הן אינן ניתנות להחלפה.</p>
+<p>בבלוק של &quot;abc&quot;, W₀=0x61626380, המילים W₁ עד W₁₄ הן אפס, ו־W₁₅=0x00000018. מכאן W₁₆=0x61626380. אפשר לבדוק זאת ישירות בנוסחה: שלוש התרומות האחרות בשלב הזה הן אפס. זוהי נקודת עצירה טובה בזמן ניפוי שגיאות, לפני שרצים עד התקציר הסופי.</p>
+<p>מסכת <bdi dir="ltr">0xffffffff</bdi> בקוד משמרת רק 32 ביטים. היא נחוצה ב־Python משום שהשלמים אינם מוגבלים אוטומטית לרוחב מילה. בשפה אחרת צריך לוודא שהטיפוס והפעולות מממשים בדיוק את הסמנטיקה הנדרשת, כולל הזזות והיפוך ביטים.</p>
+</div><div class="side"></div></section><section id="ch10-rounds" class="has-lab"><div class="txt"><h2>10.7 סבב הדחיסה והתקציר הסופי</h2>
+<p>המצב ההתחלתי הוא שמונה קבועים ציבוריים. לכל בלוק מעתיקים את המצב לשמונה משתני עבודה a עד h ומבצעים 64 סבבים. בכל סבב משתמשים במילת W אחת ובקבוע K אחד מתוך רשימה ציבורית. אין מפתח סודי בתוך SHA-256.</p>
+<p>שתי פונקציות ביטיות הן Ch ו־Maj. <bdi dir="ltr">Ch(x,y,z)=(x∧y)⊕(¬x∧z)</bdi> בוחרת בכל מיקום את הביט מ־y אם הביט ב־x הוא 1, ואחרת מ־z. <bdi dir="ltr">Maj(x,y,z)=(x∧y)⊕(x∧z)⊕(y∧z)</bdi> נותנת את ערך הרוב בכל מיקום. ∧ הוא AND, ו־¬ הוא היפוך ביטים ברוחב המילה.</p>
+<div class="formula" role="math" aria-label="פונקציות הסיגמא הגדולות וחישוב שני ערכי ביניים בסבב">Σ₀(x)=ROTR(x,2)⊕ROTR(x,13)⊕ROTR(x,22)<br>Σ₁(x)=ROTR(x,6)⊕ROTR(x,11)⊕ROTR(x,25)<br>T₁=h+Σ₁(e)+Ch(e,f,g)+Kₜ+Wₜ mod 2³²<br>T₂=Σ₀(a)+Maj(a,b,c) mod 2³²</div>
+<p>אחר כך מזיזים את תפקידי המשתנים: h מקבל g, ‏g מקבל f, ‏f מקבל e, ‏e מקבל d+T₁; ‏d מקבל c, ‏c מקבל b, ‏b מקבל a, ו־a מקבל T₁+T₂. כל החיבורים מצומצמים ל־32 ביטים. ההשמה בקוד נעשית כטופל כדי להשתמש בערכים הישנים בכל אגף ימין; סדר השמות נאיבי יכול לדרוס ערך שעוד דרוש.</p>
+<p>בתום 64 הסבבים מחברים כל משתנה עבודה למילה המתאימה במצב שממנו התחיל הבלוק, מודולו 2³². זהו מצב הקלט לבלוק הבא. לאחר הבלוק האחרון מחברים את שמונה מילות המצב ב־big-endian ומקבלים 32 בתים. אין פעולה נוספת שמתרגמת אותם לאותיות; hex היא שכבת תצוגה בלבד.</p>
+<p>הפעולות עצמן פשוטות, אך אין להסיק מכך שאפשר להפוך את הפונקציה בקלות. מצד שני, ריבוי סבבים אינו הוכחה מתמטית לעמידות בפני כל התקפה. המפרט מגדיר את החישוב; ניתוח קריפטוגרפי בוחן את תכונותיו. המעבדה מוכיחה לכל היותר התאמה של המימוש לבדיקה, ולא חסם על כוחו של יריב.</p>
+</div><div class="side"><div class="lab lab-rounds" data-lab="rounds"></div></div></section><section id="ch10-extension" class=""><div class="txt"><h2>10.8 התקציר כמצב: למה Hash אינו MAC?</h2>
+<p>לא כל פונקציית גיבוב בנויה כרצף בלוקים בסגנון Merkle–Damgård. משפחת Keccak משתמשת במבנה <em>sponge</em>: מכניסים בלוקי קלט לחלק מן המצב (<em>absorb</em>), מפעילים תמורה על המצב, ואז מוציאים פלט בחלקים (<em>squeeze</em>). גודל החלק הנגיש נקרא <em>rate</em>, והחלק המשלים <em>capacity</em>; הם משפיעים על ביצועים ועל גבולות הביטחון. ה־sponge התקני אינו חשוף למתקפת Length Extension הפשוטה שנובעת מחשיפת מצב השרשור של SHA-256. Ethereum משתמש ב־Keccak-256 בגרסה שקדמה לתקן SHA3-256; ההבדל בפרטי הריפוד גורם לתקצירים שונים לאותו קלט.<a class="ref" href="#ch10-ref-fips202" aria-label="מקור 4">[4]</a></p>
+<p>המבנה האיטרטיבי של SHA-256 חושף בתקציר את מצב השרשור הסופי. מי שיודע אותו ואת אורך הקלט יכול להמשיך חישוב כאילו נוספו בלוקים אחרי הריפוד המקורי. הוא מחשב תקציר עבור <bdi dir="ltr">m∥pad(m)∥suffix</bdi>, בלי לדעת את m עצמו. זו <strong>הרחבת אורך</strong>; היא אינה משחזרת את m ואינה מציגה שני קלטים בעלי אותו תקציר.</p>
+<p>נניח שמישהו המציא אימות <bdi dir="ltr">tag=H(secret∥message)</bdi>. יריב שיודע את התג ואת אורך המסר, ומנחש נכון את אורך הסוד, יכול במבנים המתאימים להפיק תג תקין למסגרת מורחבת. האם היישום יקבל את הבתים שנוספו תלוי בפורמט שלו; ההתקפה אינה קסם שמייצר כל הודעה רצויה. די בקיום מצבים שבהם היא אפשרית כדי לפסול את ההסקה &quot;יש סוד בתוך Hash, לכן זה MAC בטוח&quot;.</p>
+<p>אין לתקן את התכנון בניחוש אחר של סדר שדות. בפרק 11 נלמד HMAC, מבנה נפרד עם שתי שכבות ומפתחות מעובדים, ונבדוק אותו מול וקטור תקני. כאן המסקנה היא שמטרות גיבוב אינן כוללות אוטומטית אימות הודעה, אפילו אם אותו אלגוריתם משמש בתוך מנגנון האימות.</p>
+<p>גם גיבוב כפול אינו הבטחת אבטחה כללית לכל שימוש. ניתוח תמיד צריך להתייחס לממשק המלא ולמה שהתוקף מקבל. יתרה מכך, מאפיין של SHA-256 אינו בהכרח מאפיין של כל פונקציה אחרת ממשפחת SHA; לא נכליל את הרחבת האורך בלי לבדוק את המבנה.</p>
+</div><div class="side"></div></section><section id="ch10-domain" class=""><div class="txt"><h2>10.9 הפרדת תחומים: בתים שמצהירים על תפקידם</h2>
+<p><a class="term" data-term="domain-separation" href="../glossary.html#glossary-domain-separation">הפרדת תחומים</a> היא תכנון שבו קלטים לתפקידים שונים מקודדים באופן שלא יוכלו להתפרש כאותה בקשה. אם אותו Hash משמש לעלה בעץ ולחיבור שני צמתים, נוכל להוסיף בית 0x00 לפני מידע עלה ובית 0x01 לפני שני תקצירים. כך קלט עלה אינו קלט צומת פנימי גם אם אורכי המטענים דומים.</p>
+<p>ללא ההפרדה, נניח שעלה רשאי להכיל כל 64 בתים וצומת פנימי מחבר שני תקצירים בני 32 בתים. עלה שהמידע שלו הוא בדיוק שני התקצירים ייתן אותו קלט לפונקציה כמו הצומת הפנימי. זו שוב עמימות קידוד, לא שבירת עמידות להתנגשויות. תגי סוג פותרים את העמימות הזאת כשהפורמט כולו מוגדר היטב.</p>
+<p>קידומת אינה סוד ואינה &quot;מלח קסם&quot;. היא מבדילה שימושים. אם יש גם שדות באורכים משתנים, עדיין צריך למנוע עמימות בגבולותיהם. אפשר להשתמש בתגים כגון שם פרוטוקול, גרסה וסוג פעולה, אך השמות חייבים להיות מוסכמים ולא להתנגש בעקבות צירוף עמום.</p>
+<p>RFC 9162 משתמש בהפרדה בין עלים לבין צמתים בהגדרת עץ Merkle של Certificate Transparency. זו דוגמה למפרט ממשי שבו הפרדה היא חלק מן החישוב. המעבדה שלנו תשאל את רעיון תגי הסוג, אך תוסיף כלל גודל משלה ותוגבל לעצים מלאים; היא אינה מימוש של אותו RFC. <a class="ref" href="#ch10-ref-rfc9162" aria-label="מקור 3">[3]</a></p>
+<p>ב־BIP 340 מופיעה הפרדת תחומים באמצעות <em>tagged hash</em>: תחילה מחשבים <span dir="ltr">t=SHA256(tag)</span>, ואז <span dir="ltr">SHA256(t∥t∥message)</span>. תג שונה מבדיל בין תפקידים כגון חישוב אתגר ויצירת nonce. זה אינו אותו פורמט של עץ ה־Merkle הלימודי, אך הוא מממש את אותו עיקרון: להסכים על בתים שמצהירים באיזה תפקיד משתמשים בגיבוב.<a class="ref" href="#ch10-ref-bip340" aria-label="מקור 7">[7]</a></p>
+</div><div class="side"><aside class=notes><p><b>הפרדת תחומים</b> קידוד הקשר או סוג כך ששימושים שונים ברכיב קריפטוגרפי לא יתפרשו כאותה בקשה.</p></aside></div></section><section id="ch10-merkle" class="has-lab"><div class="txt"><h2>10.10 Merkle Tree: תקציר של מבנה שלם</h2>
+<p><a class="term" data-term="merkle-tree" href="../glossary.html#glossary-merkle-tree">עץ Merkle</a> הוא מבנה שבו תקצירי ילדים משתתפים בחישוב תקציר ההורה. נתחיל מארבע הודעות A,B,C,D, בסדר מוסכם. נגדיר <bdi dir="ltr">L(X)=H(0x00∥X)</bdi> ו־<bdi dir="ltr">P(U,V)=H(0x01∥U∥V)</bdi>. נחשב AB=P(L(A),L(B)), ‏CD=P(L(C),L(D)), ואז T=P(AB,CD).</p>
+<p>כדי לקשור גם את מספר העלים, נגדיר בפרוטוקול הלימודי <bdi dir="ltr">R=H(0x02∥uint64be(4)∥T)</bdi>. הערך R הוא השורש שנמסור למאמת ממקור מהימן. זו בחירה מקומית של המעבדה. במערכות אחרות הגודל עשוי להיקשר במבנה חיצוני או באמצעות כללי עץ אחרים; אין להחליף את הכלל של פרוטוקול אמיתי בכלל שלנו.</p>
+<p>הסדר משמעותי. P(U,V) אינו נחשב זהה ל־P(V,U), ולכן רשימה עם B לפני A אינה אותה רשימה. גם מדיניות למספר עלים אי־זוגי חייבת להיות מוגדרת: פיצול רקורסיבי, שכפול אחרון או השלמה הם כללים שונים. כדי לבודד את רעיון ההוכחה נרשה בקוד רק מספר חיובי של עלים שהוא חזקה של שתיים.</p>
+<div class="callout warning"><strong>שני מקרי מבחן מעץ ה־Merkle של Bitcoin</strong><p>בעץ ההיסטורי של Bitcoin שכפול תקציר אחרון ברמה אי־זוגית עלול ליצור אותו שורש לשתי רשימות עסקאות שונות. למשל, רשימה של שישה מזהים ורשימה שמוסיפים לסופה שוב את שני המזהים האחרונים יכולות להניב אותו שורש; זו אינה התנגשות ב־SHA-256. טיפול שגוי במצב כזה נקשר ל־CVE-2012-2459, ובקוד Core קיימת בדיקת <code>mutated</code>. בעיה נפרדת נובעת מהיעדר תג שמבדיל בין עלה לצומת פנימי: סריאליזציה של עסקה בת 64 בתים עשויה להיראות למאמת הוכחה קלה כשני תקצירים של 32 בתים. BIP 54 מציע הגבלות קונצנזוס בין היתר כדי לצמצם עמימויות אלו; הוא הצעה, ולא כלל קונצנזוס שקיים אוטומטית בכל גרסה.<a class="ref" href="#ch10-ref-bitcoin-core-merkle" aria-label="מקור 5">[5]</a><a class="ref" href="#ch10-ref-bip54" aria-label="מקור 6">[6]</a></p></div>
+<p>שינוי עלה מחייב חישוב מחדש לאורך הנתיב שלו לשורש, ולא בכל תתי־העצים שאינם מכילים אותו. עבור n=2ᵏ עלים, יש k רמות שילוב. החישוב הראשוני של כל העץ ליניארי במספר העלים, אבל עדכון עלה עם נתוני העץ זמינים דורש מספר לוגריתמי של חישובי הורה. אין בכך אמירה על עלות קריאת קובץ העלה עצמו.</p>
+<p>שורש קטן אינו אומר שהנתונים הגדולים נמצאים בתוכו. הוא מאפשר לבדוק עקביות של מידע שהתקבל מול ערך צפוי. הוא אינו מוריד את המידע, מבטיח שמישהו ישמור אותו או קובע איזו גרסה היא הרשמית. זמינות הנתונים ואמון בשורש הם בעיות נפרדות.</p>
+</div><div class="side"><div class="lab lab-merkle" data-lab="merkle"></div><aside class=notes><p><b>עץ מרקל</b> עץ שבו תקצירי הילדים משתתפים בתקציר ההורה, ומאפשרים אימות נתונים מול שורש.</p></aside></div></section><section id="ch10-inclusion" class="has-lab"><div class="txt"><h2>10.11 הוכחת הכללה: מה צריך לשלוח?</h2>
+<p><a class="term" data-term="merkle-proof" href="../glossary.html#glossary-merkle-proof">הוכחת הכללה בעץ Merkle</a> מוסרת את התקצירים החסרים לאורך נתיב מן העלה לשורש. כדי לבדוק שהעלה C נמצא במיקום 2 בספירה מאפס, אין צורך לשלוח את A ואת B עצמם. מספיקים L(D), ‏AB, מספר העלים והמיקום, לצד C והשורש הצפוי.</p>
+<p>המאמת מחשב L(C), מחבר מימין את L(D) ומקבל CD; אחר כך מחבר משמאל את AB ומקבל T. לבסוף הוא קושר את הגודל לפי כלל 0x02 ומשווה ל־R המהימן. כיוון החיבור אינו ניחוש: הוא נגזר מביטי המיקום ומהצורה שנקבעה. ברמה הראשונה מיקום 2 זוגי ולכן האח מימין; ברמה הבאה 2 חלקי 2 הוא 1, ולכן האח משמאל.</p>
+
+<p>לארבעה עלים ההוכחה מכילה שני תקצירים, כלומר 64 בתים, בלי לספור את העלה ואת המטא־דאטה. למיליון בקירוב, ובדיוק ל־2²⁰ עלים, דרושים 20 תקצירים בני 32 בתים: 640 בתים. המונח &quot;הוכחה קטנה&quot; מתייחס לחיסכון מול העברת כל יתר העלים.</p>
+<p>על המאמת לבדוק גם שמספר האחים מתאים לגובה, שהמיקום בתחום, שכל תקציר באורך הנכון ושכל הפורמט תואם. קבלת עודף נתונים או התעלמות מכיוון עשויות לשנות את הטענה שנבדקת. השוואה לשורש שהתוקף המציא בעצמו אינה מספקת אמון: הוא יכול לבנות עץ חדש ולייצר עבורו הוכחה תקינה.</p>
+<p>הכללה אינה הוכחת תקפות עסקית. היא אומרת שהפריט קשור לשורש המסוים לפי הכללים. אינה אומרת שהעברה מורשית, שאינה כפולה, או שאותו שורש הוסכם ברשת. ב־Blockchain נצטרך להוסיף אימות עסקאות וקונצנזוס מעבר למבנה העץ.</p>
+</div><div class="side"><div class="lab lab-proof" data-lab="proof"></div><aside class=notes><p><b>הוכחת הכללה בעץ מרקל</b> תקצירי אחים ונתוני נתיב המאפשרים לחשב שורש מעל פריט ולבדוק הכללה ביחס לשורש מהימן.</p></aside></div></section><section id="ch10-commitment" class="has-lab"><div class="txt"><h2>10.12 התחייבות: לבחור עכשיו ולחשוף אחר כך</h2>
+<p><a class="term" data-term="commitment" href="../glossary.html#glossary-commitment">התחייבות קריפטוגרפית</a> היא מנגנון דו־שלבי: תחילה מוסרים ערך שמתחייב לתוכן, ולאחר מכן פותחים אותו באמצעות התוכן ומידע נלווה. שתי מטרותיו הן הסתרה לפני הפתיחה וקישור לבחירה כך שלא ניתן לפתוח באופן תקף לשתי בחירות שונות.</p>
+<p>באנלוגיה, מכניסים הצעה למעטפה חתומה לפני שמגלים את הצעות האחרים. בעולם הדיגיטלי נגדיר, כדוגמת תכנון, <bdi dir="ltr">C=H(tag∥r∥encode(m))</bdi>, כאשר r הוא ערך סודי אקראי באורך קבוע ו־encode הוא קידוד חד־משמעי. בפתיחה מוסרים m ו־r, והמאמת מחשב שוב ומשווה ל־C שנקבע קודם.</p>
+<p>אם m הוא סכום קטן או בחירת כן/לא, השמטת r מאפשרת לבדוק מראש את כל האפשרויות. r צריך להיות בלתי צפוי ליריב ומוסתר עד הפתיחה; ערך ציבורי ידוע אינו מונע את החיפוש. התפקיד הזה שונה מתפקיד salt ציבורי בגזירת סיסמאות, שנלמד בפרק הבא.</p>
+<p>הקישור לשתי פתיחות שונות נשען על קושי למצוא התנגשות כאשר הקידוד מפריד בין פתיחות. ההסתרה אינה נובעת לבדה מעמידות להתנגשויות: צריך הנחות נוספות על המנגנון והאקראיות, ולעיתים מנתחים מבנה כזה במודל פונקציה אקראית אידאלית. אין להציג את הנוסחה כהוכחה כללית לכל פונקציה שקוראים לה Hash.</p>
+<p>התחייבות אינה מכריחה לפתוח. משתתף יכול להיעלם לאחר שראה תוצאה לא נוחה. במכרז או במשחק משותף צריך לטפל גם במועדים, אי־פתיחה ותמריצים. והיא אינה מוכיחה מתי נוצרה הבחירה ללא מנגנון רישום זמן או סדר אמין. שוב, הרכיב הקריפטוגרפי מספק תכונה מוגדרת, והמערכת צריכה להשלים את השאר.</p>
+</div><div class="side"><div class="lab lab-commit" data-lab="commit"></div><aside class=notes><p><b>התחייבות קריפטוגרפית</b> מנגנון בחירה ופתיחה בעל מטרות הסתרה וקישור, המאפשר בדיקה לאחר חשיפת התוכן ומידע הפתיחה.</p></aside></div></section><section id="ch10-code" class=""><div class="txt"><h2>10.13 מעבדה: מחישוב SHA עד בדיקת הוכחה</h2>
+<p>הקובץ משלב שני ניסויים נפרדים. הראשון מממש SHA-256 לימודי לפי פעולות המפרט; השני משתמש דווקא ב־hashlib של הספרייה הסטנדרטית כדי לבנות עץ ולהפיק הוכחה. ההפרדה מונעת מצב שבו באג אחד במימוש הלימודי מסתתר מפני שכל חלקי המעבדה חולקים אותו.</p>
+<p>הקבועים במערך K הם קבועי האלגוריתם הציבוריים. שאר הקוד נכתב לספר. המימוש שומר את כל ההודעה המרופדת בזיכרון, ולכן אינו מתאים לעיבוד קבצים גדולים. אין בו API של עיבוד זורם, הקשחת קלטי רשת או הבטחת זמן קבוע.</p>
+<figure class="code-block"><div class="code-header"><span>hash_lab.py</span><button type="button" data-copy aria-label="העתקת הקוד">להעתיק</button></div><pre><code class="language-python"><span class="tok-string">&quot;&quot;&quot;Educational SHA-256 and a fixed-shape Merkle tree. Not production crypto.&quot;&quot;&quot;</span>
+<span class="tok-keyword">import</span> hashlib
+<span class="tok-keyword">import</span> hmac
+
+MASK = (<span class="tok-number">1</span> &lt;&lt; <span class="tok-number">32</span>) - <span class="tok-number">1</span>
+INITIAL = (<span class="tok-number">0x6a09e667</span>, <span class="tok-number">0xbb67ae85</span>, <span class="tok-number">0x3c6ef372</span>, <span class="tok-number">0xa54ff53a</span>,
+           <span class="tok-number">0x510e527f</span>, <span class="tok-number">0x9b05688c</span>, <span class="tok-number">0x1f83d9ab</span>, <span class="tok-number">0x5be0cd19</span>)
+<span class="tok-comment"># Public algorithm constants from FIPS 180-4 section 4.2.2.</span>
+K = tuple(int(word, <span class="tok-number">16</span>) <span class="tok-keyword">for</span> word <span class="tok-keyword">in</span> <span class="tok-string">&quot;&quot;&quot;
+428a2f98 71374491 b5c0fbcf e9b5dba5 3956c25b 59f111f1 923f82a4 ab1c5ed5
+ d807aa98 12835b01 243185be 550c7dc3 72be5d74 80deb1fe 9bdc06a7 c19bf174
+ e49b69c1 efbe4786 0fc19dc6 240ca1cc 2de92c6f 4a7484aa 5cb0a9dc 76f988da
+ 983e5152 a831c66d b00327c8 bf597fc7 c6e00bf3 d5a79147 06ca6351 14292967
+ 27b70a85 2e1b2138 4d2c6dfc 53380d13 650a7354 766a0abb 81c2c92e 92722c85
+ a2bfe8a1 a81a664b c24b8b70 c76c51a3 d192e819 d6990624 f40e3585 106aa070
+ 19a4c116 1e376c08 2748774c 34b0bcb5 391c0cb3 4ed8aa4a 5b9cca4f 682e6ff3
+ 748f82ee 78a5636f 84c87814 8cc70208 90befffa a4506ceb bef9a3f7 c67178f2
+&quot;&quot;&quot;</span>.split())
+
+
+<span class="tok-keyword">def</span> rotr(x, n):
+    <span class="tok-keyword">return</span> ((x &gt;&gt; n) | (x &lt;&lt; (<span class="tok-number">32</span> - n))) &amp; MASK
+
+
+<span class="tok-keyword">def</span> padded(message):
+    <span class="tok-keyword">if</span> type(message) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> bytes:
+        <span class="tok-keyword">raise</span> TypeError(<span class="tok-string">&quot;expected bytes&quot;</span>)
+    <span class="tok-keyword">if</span> len(message) &gt;= <span class="tok-number">1</span> &lt;&lt; <span class="tok-number">61</span>:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;bit length must fit in 64 bits&quot;</span>)
+    zeros = (<span class="tok-number">55</span> - len(message)) % <span class="tok-number">64</span>
+    <span class="tok-keyword">return</span> message + <span class="tok-string">b&quot;\x80&quot;</span> + <span class="tok-string">b&quot;\x00&quot;</span> * zeros + (len(message) * <span class="tok-number">8</span>).to_bytes(<span class="tok-number">8</span>, <span class="tok-string">&quot;big&quot;</span>)
+
+
+<span class="tok-keyword">def</span> sha256_educational(message):
+    data, state = padded(message), list(INITIAL)
+    <span class="tok-keyword">for</span> offset <span class="tok-keyword">in</span> range(<span class="tok-number">0</span>, len(data), <span class="tok-number">64</span>):
+        block = data[offset:offset + <span class="tok-number">64</span>]
+        w = [int.from_bytes(block[i:i + <span class="tok-number">4</span>], <span class="tok-string">&quot;big&quot;</span>) <span class="tok-keyword">for</span> i <span class="tok-keyword">in</span> range(<span class="tok-number">0</span>, <span class="tok-number">64</span>, <span class="tok-number">4</span>)]
+        <span class="tok-keyword">for</span> t <span class="tok-keyword">in</span> range(<span class="tok-number">16</span>, <span class="tok-number">64</span>):
+            x, y = w[t - <span class="tok-number">15</span>], w[t - <span class="tok-number">2</span>]
+            s0 = rotr(x, <span class="tok-number">7</span>) ^ rotr(x, <span class="tok-number">18</span>) ^ (x &gt;&gt; <span class="tok-number">3</span>)
+            s1 = rotr(y, <span class="tok-number">17</span>) ^ rotr(y, <span class="tok-number">19</span>) ^ (y &gt;&gt; <span class="tok-number">10</span>)
+            w.append((w[t - <span class="tok-number">16</span>] + s0 + w[t - <span class="tok-number">7</span>] + s1) &amp; MASK)
+        a, b, c, d, e, f, g, h = state
+        <span class="tok-keyword">for</span> t <span class="tok-keyword">in</span> range(<span class="tok-number">64</span>):
+            big1 = rotr(e, <span class="tok-number">6</span>) ^ rotr(e, <span class="tok-number">11</span>) ^ rotr(e, <span class="tok-number">25</span>)
+            choose = (e &amp; f) ^ ((~e) &amp; g)
+            t1 = (h + big1 + choose + K[t] + w[t]) &amp; MASK
+            big0 = rotr(a, <span class="tok-number">2</span>) ^ rotr(a, <span class="tok-number">13</span>) ^ rotr(a, <span class="tok-number">22</span>)
+            majority = (a &amp; b) ^ (a &amp; c) ^ (b &amp; c)
+            t2 = (big0 + majority) &amp; MASK
+            a, b, c, d, e, f, g, h = ((t1 + t2) &amp; MASK, a, b, c,
+                                     (d + t1) &amp; MASK, e, f, g)
+        state = [(x + y) &amp; MASK <span class="tok-keyword">for</span> x, y <span class="tok-keyword">in</span> zip(state, (a, b, c, d, e, f, g, h))]
+    <span class="tok-keyword">return</span> <span class="tok-string">b&quot;&quot;</span>.join(x.to_bytes(<span class="tok-number">4</span>, <span class="tok-string">&quot;big&quot;</span>) <span class="tok-keyword">for</span> x <span class="tok-keyword">in</span> state)
+
+
+<span class="tok-comment"># Merkle operations use the standard library, independent of the implementation above.</span>
+<span class="tok-keyword">def</span> leaf(data):
+    <span class="tok-keyword">if</span> type(data) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> bytes:
+        <span class="tok-keyword">raise</span> TypeError(<span class="tok-string">&quot;leaf must be bytes&quot;</span>)
+    <span class="tok-keyword">return</span> hashlib.sha256(<span class="tok-string">b&quot;\x00&quot;</span> + data).digest()
+
+
+<span class="tok-keyword">def</span> parent(left, right):
+    <span class="tok-keyword">return</span> hashlib.sha256(<span class="tok-string">b&quot;\x01&quot;</span> + left + right).digest()
+
+
+<span class="tok-keyword">def</span> tree_size_ok(n):
+    <span class="tok-keyword">return</span> type(n) <span class="tok-keyword">is</span> int <span class="tok-keyword">and</span> <span class="tok-number">1</span> &lt;= n &lt; <span class="tok-number">1</span> &lt;&lt; <span class="tok-number">64</span> <span class="tok-keyword">and</span> n &amp; (n - <span class="tok-number">1</span>) == <span class="tok-number">0</span>
+
+
+<span class="tok-keyword">def</span> root_and_proof(items, index):
+    <span class="tok-string">&quot;&quot;&quot;Only nonempty power-of-two trees; index is zero based.&quot;&quot;&quot;</span>
+    n = len(items)
+    <span class="tok-keyword">if</span> <span class="tok-keyword">not</span> tree_size_ok(n) <span class="tok-keyword">or</span> type(index) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> int <span class="tok-keyword">or</span> <span class="tok-keyword">not</span> <span class="tok-number">0</span> &lt;= index &lt; n:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;invalid tree size or index&quot;</span>)
+    level, proof, position = [leaf(x) <span class="tok-keyword">for</span> x <span class="tok-keyword">in</span> items], [], index
+    <span class="tok-keyword">while</span> len(level) &gt; <span class="tok-number">1</span>:
+        proof.append(level[position ^ <span class="tok-number">1</span>])  <span class="tok-comment"># sibling at this level</span>
+        level = [parent(level[i], level[i + <span class="tok-number">1</span>]) <span class="tok-keyword">for</span> i <span class="tok-keyword">in</span> range(<span class="tok-number">0</span>, len(level), <span class="tok-number">2</span>)]
+        position //= <span class="tok-number">2</span>
+    <span class="tok-comment"># Our educational protocol binds the number of leaves explicitly.</span>
+    root = hashlib.sha256(<span class="tok-string">b&quot;\x02&quot;</span> + n.to_bytes(<span class="tok-number">8</span>, <span class="tok-string">&quot;big&quot;</span>) + level[<span class="tok-number">0</span>]).digest()
+    <span class="tok-keyword">return</span> root, tuple(proof)
+
+
+<span class="tok-keyword">def</span> verify_proof(data, index, count, proof, root):
+    <span class="tok-keyword">if</span> <span class="tok-keyword">not</span> tree_size_ok(count) <span class="tok-keyword">or</span> type(index) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> int <span class="tok-keyword">or</span> <span class="tok-keyword">not</span> <span class="tok-number">0</span> &lt;= index &lt; count:
+        <span class="tok-keyword">return</span> <span class="tok-keyword">False</span>
+    <span class="tok-keyword">if</span> type(root) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> bytes <span class="tok-keyword">or</span> len(root) != <span class="tok-number">32</span> <span class="tok-keyword">or</span> len(proof) != count.bit_length() - <span class="tok-number">1</span>:
+        <span class="tok-keyword">return</span> <span class="tok-keyword">False</span>
+    value = leaf(data)
+    <span class="tok-keyword">for</span> sibling <span class="tok-keyword">in</span> proof:
+        <span class="tok-keyword">if</span> type(sibling) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> bytes <span class="tok-keyword">or</span> len(sibling) != <span class="tok-number">32</span>:
+            <span class="tok-keyword">return</span> <span class="tok-keyword">False</span>
+        value = parent(sibling, value) <span class="tok-keyword">if</span> index &amp; <span class="tok-number">1</span> <span class="tok-keyword">else</span> parent(value, sibling)
+        index //= <span class="tok-number">2</span>
+    candidate = hashlib.sha256(<span class="tok-string">b&quot;\x02&quot;</span> + count.to_bytes(<span class="tok-number">8</span>, <span class="tok-string">&quot;big&quot;</span>) + value).digest()
+    <span class="tok-keyword">return</span> hmac.compare_digest(candidate, root)
+
+
+<span class="tok-keyword">if</span> __name__ == <span class="tok-string">&quot;__main__&quot;</span>:
+    print(sha256_educational(<span class="tok-string"><bdi dir="ltr">b&quot;abc&quot;</bdi></span>).hex())
+    root, proof = root_and_proof([<span class="tok-string">b&quot;A&quot;</span>, <span class="tok-string">b&quot;B&quot;</span>, <span class="tok-string">b&quot;C&quot;</span>, <span class="tok-string">b&quot;D&quot;</span>], <span class="tok-number">2</span>)
+    print(<span class="tok-string">&quot;Root:&quot;</span>, root.hex())
+    print(<span class="tok-string">&quot;Proof bytes:&quot;</span>, sum(map(len, proof)))
+    print(<span class="tok-string">&quot;Included:&quot;</span>, verify_proof(<span class="tok-string">b&quot;C&quot;</span>, <span class="tok-number">2</span>, <span class="tok-number">4</span>, proof, root))
+    print(<span class="tok-string">&quot;Changed:&quot;</span>, verify_proof(<span class="tok-string">b&quot;X&quot;</span>, <span class="tok-number">2</span>, <span class="tok-number">4</span>, proof, root))
+</code></pre></figure><p class="code-caption">דוגמה 10.1. קוד מקורי לספר · מקור: <bdi dir="ltr">examples/python/hash_lab.py</bdi></p>
+<p>בהוכחה, position XOR 1 מחליף את הביט התחתון ומוצא את האח: 0 עם 1, 2 עם 3. אחרי כל רמה מחלקים את המיקום בשתיים. במאמת עושים את התהליך ההפוך מבחינת הנתונים: כל אח שנמסר מאפשר לחשב הורה נוסף. מספר האחים חייב להיות בדיוק log₂(count) עבור העצים המלאים שהממשק מרשה.</p>
+<p>הקריאה compare_digest מגיעה ממודול hmac אך אינה מחשבת כאן HMAC: היא רק משווה שני רצפי בתים באמצעות פונקציית השוואה שמיועדת לערכי אימות. השורש עצמו ציבורי. בחרנו בה כדי להציג API מפורש להשוואת תקצירים; אין בכך הגנת סודיות לעץ.</p>
+<p>הפלט הראשון הוא התקציר הידוע של &quot;abc&quot;. בהמשך נבנית הוכחה ל־C, מודפס שאורכה 64 בתים, והאימות מחזיר True. החלפת C ב־X עם אותה הוכחה מחזירה False. השורש המודפס נוצר מכללי המעבדה שלנו, ולכן אין לצפות שיתאים לשורש Bitcoin או Certificate Transparency.</p>
+<p>הבדיקות כוללות קלט ריק, וקטור ידוע, כל האורכים 0–129 ועוד הודעות ארוכות, בהשוואה למימוש בלתי תלוי. בעץ נבדקים כל המיקומים בגדלים 1,2,4,8,16, החלפת עלה, אח, שורש, מיקום וגודל. מבחן נפרד מחשב את שורש ארבעת העלים מתוך נוסחה מפורשת, כדי שבנייה ואימות לא יסכימו בטעות על אותו באג.</p>
+</div><div class="side"></div></section><section id="ch10-exercises" class=""><div class="txt"><h2>10.14 תרגילים ופתרונות</h2>
+<ol>
+<li>מדוע העובדה שקיימות התנגשויות אינה אומרת שאפשר למצוא אותן בקלות? מדוע תקציר אינו קידוד חסר־אובדן?</li>
+<li>היריב רשאי להכין שני חוזים לפני שאחד מהם נחתם. האם המטרה הטבעית היא מקור, מקור שני או התנגשות?</li>
+<li>כמה בתי ריפוד נוספים להודעה בת 55 בתים וכמה להודעה בת 56 בתים במעבדה?</li>
+<li>האם גיבוב תוצאת hex שקול לגיבוב התקציר הבינארי? ציינו את האורכים עבור SHA-256.</li>
+<li>איזה מידע נדרש להוכחת B בעץ בן ארבעת העלים, ובאיזה סדר כיוונים?</li>
+<li>כמה תקצירי אחים נדרשים לעץ מלא בן 1,024 עלים? מה גודלם הכולל ב־SHA-256?</li>
+<li>למה בדיקת הוכחה מול שורש שנשלח באותה הודעה בידי היריב אינה מספיקה?</li>
+<li>התחייבות ל־yes/no נכתבת H(m). כיצד מגלים את הבחירה, ומה התפקיד של אקראיות סודית?</li>
+<li>למה הרחבת אורך אינה הוכחת התנגשות? מה מיוחד בקלט שהיא מאפשרת להרחיב?</li>
+</ol>
+<details><summary>פתרונות</summary>
+<p><strong>1.</strong> עקרון שובך היונים מוכיח קיום, לא אלגוריתם יעיל. מאחר שכמה קלטים ממופים לאותו פלט, אין פענוח יחיד לכל קלט אפשרי.</p>
+<p><strong>2.</strong> התנגשות, משום ששני המסמכים נבחרים מראש. אם מסמך אחד כבר נקבע ולא נשלט בידי התוקף, מדובר בדרך כלל במקור שני.</p>
+<p><strong>3.</strong> עבור 55 בתים נוספים 9: בית 0x80 ושמונה בתי אורך. עבור 56 נוספים 72: בית 0x80, אחריו 63 בתי אפס ושמונה בתי אורך. התוצאה היא 128 בתים.</p>
+<p><strong>4.</strong> לא. התקציר הוא 32 בתים; תצוגת hex רגילה היא 64 תווי ASCII. אף ששניהם מתארים מידע קשור, הקלטים שונים.</p>
+<p><strong>5.</strong> L(A) משמאל ל־L(B), ולאחר מכן CD מימין ל־AB. אינדקס B הוא 1; כיוון הרמה הראשונה הוא שמאל והשנייה ימין.</p>
+<p><strong>6.</strong> עשרה תקצירים, 320 בתים, ללא העלה והמטא־דאטה.</p>
+<p><strong>7.</strong> היריב יכול לבחור עץ ושורש חדשים. צריך לקשור את השורש למקור אמון או להחלטת פרוטוקול שנבדקה בנפרד.</p>
+<p><strong>8.</strong> מחשבים את שני המועמדים ומשווים. אקראיות בלתי צפויה שמוסתרת עד הפתיחה מגדילה את מרחב החיפוש; ההבטחה המדויקת עדיין דורשת ניתוח מנגנון.</p>
+<p><strong>9.</strong> ההתקפה מפיקה תקציר חדש לקלט מורחב, ולא אותו תקציר לשני קלטים. ההרחבה כוללת את ריפוד הקלט המקורי, ולכן אינה הוספת suffix שרירותית לפני הריפוד.</p>
+</details>
+</div><div class="side"></div></section><section id="ch10-summary" class="has-lab"><div class="txt"><h2>10.15 מתקציר לבניין של פרוטוקול</h2>
+<p>פונקציית גיבוב מחברת בין קלט גדול לערך קטן שניתן להשוות, אך משמעות ההשוואה תלויה במקור האמון ובמטרה. עמידות למציאת מקור, מקור שני והתנגשות שונות זו מזו. אורך פלט, ערבוב ביטים וחיפוש ממצה אינם תחליפים להגדרה מדויקת.</p>
+<p>ב־SHA-256 אפשר לעקוב מן הבתים אל הריפוד, המילים, הסבבים והפלט. בעץ Merkle אפשר לעקוב מן העלה דרך תקצירי האחים אל השורש. בשני המקרים הפרטים הקטנים — סדר בתים, תגי סוג, אורך וכיוון — הם חלק מהחישוב, ולא קישוט של התיעוד.</p>
+<p>התחייבויות והוכחות קטנות אינן מבטיחות לבדן זמינות נתונים, אמת או הסכמה. הן מספקות קשר שניתן לבדוק תחת הנחות. בפרק הבא נוסיף סוד ואקראיות למבנים האלה ונלמד כיצד HMAC וגזירת מפתחות משתמשים בגיבוב בלי לבלבל אותו עם הצפנה או עם מקור של אנטרופיה.</p>
+</div><div class="side"><div class="lab lab-quiz" data-lab="quiz"></div></div></section><section id="ch10-sources" class=""><div class="txt"><h2>מקורות והעמקה</h2><p>סקירת המקורות לפרק תועדה ב־18.10.2026; תאריך בדיקה מאוחר יותר מופיע ליד מקור שנוסף לאחר מכן. ההפניות תומכות בטענות הסמוכות להן; קטעי קוד חיצוניים מסומנים ומיוחסים בנפרד. יתר הדוגמאות, התרשימים והתרגילים מקוריים. אין בפרק נתוני שוק חיים.</p><ol><li id="ch10-ref-boneh-shoup"><a dir="auto" href="https://toc.cryptobook.us/book.pdf" rel="noreferrer">A Graduate Course in Applied Cryptography, Version 0.6</a><span class="source-note">Dan Boneh &amp; Victor Shoup · 2023-01 · נבדק: 2026-10-18</span><span class="source-note">הפניה להעמקה בהגדרות וניסויי אבטחה, בעיקר פרקים 2, 5 ו־9. נבדקו המבוא וסעיפים ממוקדים; לא כל 1,130 העמודים. בפרק 10 משמש גם כמקור להעמקה במטרות גיבוב.</span></li><li id="ch10-ref-fips1804"><a dir="auto" href="https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.180-4.pdf" rel="noreferrer">FIPS 180-4: Secure Hash Standard</a><span class="source-note">National Institute of Standards and Technology · 2015-08 · נבדק: 2026-10-18</span><span class="source-note">מפרט SHA-256: סעיפים 4.1.2, 4.2.2, 5 ו־6.2. המימוש המקורי לספר משתמש בקבועי האלגוריתם הציבוריים; הוצלב עם hashlib ווקטורים ידועים.</span></li><li id="ch10-ref-rfc9162"><a dir="auto" href="https://www.rfc-editor.org/rfc/rfc9162" rel="noreferrer">RFC 9162: Certificate Transparency Version 2.0</a><span class="source-note">Ben Laurie, Eran Messeri &amp; Rob Stradling · 2021-12 · נבדק: 2026-10-18</span><span class="source-note">נבדקו סעיפים 2.1.1–2.1.3 לגבי מבנה העץ, הפרדת תחומים והכללה. המימוש בספר הוא עץ לימודי בעל כלל גודל משלו ואינו מימוש RFC 9162.</span></li><li id="ch10-ref-fips202"><a dir="auto" href="https://csrc.nist.gov/pubs/fips/202/final" rel="noreferrer">FIPS 202: SHA-3 Standard: Permutation-Based Hash and Extendable-Output Functions</a><span class="source-note">NIST · 2015 · נבדק: 2026-10-30</span><span class="source-note">Sponge, rate/capacity; Keccak-256 של Ethereum שונה בפרטי הריפוד מן SHA3-256 התקני.</span></li><li id="ch10-ref-bitcoin-core-merkle"><a dir="auto" href="https://github.com/bitcoin/bitcoin/blob/master/src/consensus/merkle.cpp" rel="noreferrer">src/consensus/merkle.cpp</a><span class="source-note">Bitcoin Core contributors · נבדק 2026-10-30 · נבדק: 2026-10-30</span><span class="source-note">הערת הקוד על CVE-2012-2459, שכפול מזהים ובדיקת mutated.</span></li><li id="ch10-ref-bip54"><a dir="auto" href="https://github.com/bitcoin/bips/blob/master/bip-0054.md" rel="noreferrer">BIP 54: Consensus Cleanup</a><span class="source-note">Bitcoin BIP authors · Status Complete; נבדק 2026-10-30 · נבדק: 2026-10-30</span><span class="source-note">הצעת כללי קונצנזוס לטיפול בין היתר בעסקאות 64 בתים וב-Timewarp; Complete מתייחס למפרט ולא להפעלה.</span></li><li id="ch10-ref-bip340"><a dir="auto" href="https://github.com/bitcoin/bips/blob/master/bip-0340.mediawiki" rel="noreferrer">BIP340: Schnorr Signatures for secp256k1</a><span class="source-note">Pieter Wuille, Jonas Nick, Tim Ruffing · Assigned 2020-01-19; accessed 2026-10-18 · נבדק: 2026-10-18</span><span class="source-note">נבדקו Default Signing, Verification, קידודי x-only והודעות באורך משתנה. מקור מתעדכן; אין כאן קביעה של גרסת Bitcoin Core.</span></li><li id="ch10-ref-shattered2017"><a dir="auto" href="https://shattered.io/" rel="noreferrer">SHAttered: SHA-1 Collision</a><span class="source-note">Google Research and CWI Amsterdam · 2017-02-23 · נבדק: 2026-10-30</span><span class="source-note">פרסום המחקר והדוגמאות לשני PDF שונים עם SHA-1 זהה.</span></li></ol></div><div class="side"></div></section><footer class="cfoot"><button class="done" data-complete="10" aria-pressed="false">לסמן שקראתי</button><a class="next" href="11-randomness.html"><small>הפרק הבא</small>אקראיות וגזירת מפתחות</a><a class="prev" href="09-cryptography.html">הפרק הקודם: מטרות הקריפטוגרפיה</a></footer></article><script type="application/json" id="terms">{"cryptographic-hash": {"h": "פונקציית גיבוב קריפטוגרפית", "e": "Cryptographic Hash Function", "d": "מיפוי דטרמיניסטי של קלט לתקציר קבוע, עם דרישות קושי כגון עמידות למציאת מקור ולהתנגשויות."}, "preimage-resistance": {"h": "עמידות למציאת מקור", "e": "Preimage Resistance", "d": "קושי למצוא קלט לתקציר יעד נתון, בהתאם למודל בחירת היעד."}, "second-preimage-resistance": {"h": "עמידות למציאת מקור שני", "e": "Second Preimage Resistance", "d": "קושי למצוא קלט אחר בעל אותו תקציר כמו קלט נתון."}, "collision-resistance": {"h": "עמידות להתנגשויות", "e": "Collision Resistance", "d": "קושי למצוא זוג קלטים שונים בעלי אותו תקציר, גם כשהיריב בוחר את שניהם."}, "domain-separation": {"h": "הפרדת תחומים", "e": "Domain Separation", "d": "קידוד הקשר או סוג כך ששימושים שונים ברכיב קריפטוגרפי לא יתפרשו כאותה בקשה."}, "merkle-tree": {"h": "עץ מרקל", "e": "Merkle Tree", "d": "עץ שבו תקצירי הילדים משתתפים בתקציר ההורה, ומאפשרים אימות נתונים מול שורש."}, "merkle-proof": {"h": "הוכחת הכללה בעץ מרקל", "e": "Merkle Inclusion Proof", "d": "תקצירי אחים ונתוני נתיב המאפשרים לחשב שורש מעל פריט ולבדוק הכללה ביחס לשורש מהימן."}, "commitment": {"h": "התחייבות קריפטוגרפית", "e": "Cryptographic Commitment", "d": "מנגנון בחירה ופתיחה בעל מטרות הסתרה וקישור, המאפשר בדיקה לאחר חשיפת התוכן ומידע הפתיחה."}}</script></main>
+<dialog id="menu" aria-label="כל הפרקים"></dialog>
+<dialog id="search" aria-label="חיפוש"><form method="dialog"><label class="sr" for="q">חיפוש בספר</label><input id="q" type="search" placeholder="מושג, ביטוי או שם" autocomplete="off"><button>סגירה</button></form><div class="hits" aria-live="polite"></div></dialog>
+<div class="toast" role="status"></div><div class="pop" hidden></div><script src="../assets/chapters.js" defer></script><script src="../assets/core.js" defer></script><script src="../assets/labs.js" defer></script><script src="../assets/app.js" defer></script></body></html>

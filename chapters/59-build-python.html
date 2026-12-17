@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl" data-root="../"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>מימוש לימודי ב־Python | הנדסת מערכות קריפטו</title><meta name="description" content="מימוש קצר שניתן להריץ: מן הבתים הנחתמים ועד אימות שרשרת והנפקת תגמול."><meta property="og:title" content="מימוש לימודי ב־Python | הנדסת מערכות קריפטו"><meta property="og:description" content="מימוש קצר שניתן להריץ: מן הבתים הנחתמים ועד אימות שרשרת והנפקת תגמול."><meta name="theme-color" content="#1a1846"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%231a1846' d='M0 0h32v32H0z'/%3E%3Cpath fill='%238f9bff' d='M5 5h6v6H5zM21 5h6v6h-6zM13 13h6v6h-6zM5 21h6v6H5z'/%3E%3Cpath fill='%23ffd23f' d='M13 5h6v6h-6zM21 21h6v6h-6z'/%3E%3C/svg%3E"><link rel="stylesheet" href="../assets/style.css">
+<script>try{if(localStorage.getItem('ce:sheet')==='dark')document.documentElement.dataset.sheet='dark'}catch(e){}</script></head>
+<body data-view="chapter"><a class="skip" href="#main">דילוג לתוכן</a>
+<header class="top"><a class="brand" href="../index.html">הנדסת מערכות קריפטו</a><span class="now"></span><nav><a href="../glossary.html">מילון</a><button data-open="menu">כל הפרקים</button><button data-open="search" aria-keyshortcuts="Control+K Meta+K">חיפוש</button></nav><div class="progress"></div></header>
+<main id="main"><article id="chapter" data-chapter="59"><header class="chead"><p class="part">פרק 59, בניית Blockchain</p><h1>מימוש לימודי ב־Python</h1><p class="lead">מימוש קצר שניתן להריץ: מן הבתים הנחתמים ועד אימות שרשרת והנפקת תגמול.</p>
+<div class="brief"><div><h2>בסיום הפרק תוכלו</h2><ul><li>לבנות ולבדוק עסקה, חתימה, Merkle root וכותרת בלוק.</li><li>לחשב ולוודא מעבר מצב, כרייה ו־replay.</li><li>להצביע במדויק על ההבדלים בין המודל הלימודי ל־Bitcoin.</li></ul></div><div><h2>לפני שמתחילים</h2><p><a href="12-signatures.html">12. מפתחות וחתימות דיגיטליות</a><a href="14-ecdsa-schnorr.html">14. ECDSA ו־Schnorr</a><a href="21-blocks-pow.html">21. בלוקים ו־Proof of Work</a></p><p class="facts">12 דקות קריאה. טיוטה ערוכה, מהדורה 0.1. סקירת מקורות: 29.10.2026.</p></div></div></header><div class="body"><div class="txt sheet"><section id="ch59-goal" data-terms="toy-chain"><h2>59.1 מה נבנה ומה נוכל להוכיח</h2>
+<p>נבנה <a class="term" data-term="toy-chain" href="../glossary.html#glossary-toy-chain">שרשרת לימודית</a> המנהלת יתרות חשבון, עסקאות חתומות, בלוקים, עץ Merkle קטן, Proof of Work קבוע והנפקת תגמול ליצרן בלוק. הקוד מצוי ב־<bdi dir="ltr">examples/python/toy_chain.py</bdi> ונכתב במיוחד לספר. אפשר להריץ אותו בלי שרת או חשבון חיצוני. המטרה אינה ליצור מטבע שימושי אלא לקשור כל טענה מופשטת למסלול בתים ופונקציות שניתן לבדוק. <a href="17-bitcoin-map.html">מפת Bitcoin בפרק 17</a></p>
+<p>המודל <em>אינו Bitcoin</em>: הוא משתמש בחשבונות ולא ב־UTXO, ב־SHA-256 יחיד במקום double SHA-256 במקומות שונים, בקושי קבוע, בתגמול קבוע, בלי עמלות ובלי Script. חתימות BIP 340 מגיעות ממימוש Python לימודי שכבר הוצג בספר, שאינו עמיד לתזמון או למתקפות ערוץ צדדי. הערכים הפרטיים בהדגמה הם וקטורי בדיקה ציבוריים. אין להעביר לקוד הזה כסף אמיתי. <a class="ref" href="#ch59-ref-bip340" aria-label="מקור 1">[1]</a></p></section><section id="ch59-state" data-terms=""><h2>59.2 נגדיר מצב לפני שנגדיר בלוק</h2>
+<p>המצב הוא שתי מפות: <code>balances[address]</code> מחזיקה כמות יחידות שלמה, ו־<code>nonces[address]</code> מחזיקה את מספר הרצף הבא שהחשבון רשאי להשתמש בו. כתובת היא הייצוג ההקסדצימלי של מפתח ציבורי x-only באורך 32 בתים. איננו שומרים "מטבעות בארנק": הארנק שומר מפתח פרטי, ואילו יתרות המערכת נגזרות מהפעלת כל הבלוקים התקפים. <a href="30-wallets.html">ארנקים ומפתחות בפרק 30</a></p>
+<p>כלל מעבר של עסקה: בדוק צורה וחתימה; ודא שה־nonce בעסקה שווה לערך הבא; ודא שיש מספיק יתרה; הפחת סכום מן השולח, הוסף אותו למקבל, והגדל את nonce השולח. מספרים הם שלמים חיוביים בלבד, עד תקרת מודל מפורשת. מסירה לעצמך מותרת: היתרה נטו אינה משתנה, אך ה־nonce גדל. אין כאן שברי יחידה, מסים או עמלות. <a href="07-distributed-systems.html">מכונת מצבים בפרק 7</a></p></section><section id="ch59-encoding" data-terms="canonical-serialization"><h2>59.3 סריאליזציה קנונית: על מה בדיוק חותמים?</h2>
+<p><a class="term" data-term="canonical-serialization" href="../glossary.html#glossary-canonical-serialization">סריאליזציה קנונית</a> היא כלל שנותן לאותו ערך לוגי בדיוק אותו רצף בתים. המודל מקודד מילון JSON עם מפתחות מסודרים, ללא רווחים מיותרים, וב־ASCII. עבור העסקה נחתמים השדות <code>chain</code>, <code>public</code>, <code>recipient</code>, <code>amount</code> ו־<code>nonce</code>, בסדר האלפביתי שנובע מ־<code>sort_keys=True</code>. החתימה עצמה אינה בתוך קלט החתימה, אחרת הייתה נוצרת תלות מעגלית. <a class="ref" href="#ch59-ref-python-json-312" aria-label="מקור 4">[4]</a></p>
+<p>הפונקציה מפעילה SHA-256 על הבתים הקנוניים ומעבירה לחתימת Schnorr את 32 בתי ה־digest. לדוגמה, כששני מילונים הם <code>{"b":2,"a":1}</code> ו־<code>{"a":1,"b":2}</code>, שניהם מקודדים ל־<code>{"a":1,"b":2}</code>. גם שינוי זעיר ב־<code>amount</code> משנה את ה־digest ואת אימות החתימה. תחום השרשרת הקבוע <code>BOOK-TOY-CHAIN-v1</code> מקשה העתקת חתימה לפרוטוקול אחר שמשתמש בתחום אחר; הוא אינו מונע replay בתוך אותה שרשרת אם כללי הרצף פגומים. <a class="ref" href="#ch59-ref-python-hashlib-312" aria-label="מקור 5">[5]</a></p>
+<p>הכלל הזה מספיק רק לסכמת הקלט הסגורה שלנו: אסור להניח שכל JSON בעולם קנוני בגלל שני פרמטרים. בייצור צריך להגדיר פורמט בין־שפתי, ייצוג מספרים, Unicode, שדות לא ידועים, גרסאות וקלט לא חוקי. כאן כל הכמויות שלמות והכתובות hex קטן; כך אנו מצמצמים את מרחב העמימות לשיעור הלימודי. <a href="04-bytes.html">קידוד וגבולות פרוטוקול בפרק 4</a></p></section><section id="ch59-wallet" data-terms=""><h2>59.4 ארנק, מפתח וחתימה</h2>
+<p>האובייקט <code>Wallet</code> מקבל scalar פרטי ומחשב ממנו מפתח ציבורי באמצעות פונקציית BIP 340 הלימודית הקיימת בפרויקט. הוא יוצר <code>Transfer</code> עם שדה חתימה ריק, מחשב digest של השדות הלא־חתומים, חותם ומחזיר עותק עם חתימה. המאמת קורא את המפתח הציבורי מן העסקה, מחשב מחדש את אותם בתים ואותו digest, ובודק את החתימה. אין כאן "הצפנת עסקה במפתח הפרטי": חתימה אינה מסתירה סכום או מקבל. <a class="ref" href="#ch59-ref-bip340" aria-label="מקור 1">[1]</a> <a href="14-ecdsa-schnorr.html">חתימות דיגיטליות בפרק 14</a></p>
+<p>הארנק אינו גוזר seed phrase, אינו מצפין מפתח בדיסק ואינו מגן מפני גישה לזיכרון. אפילו <code>__repr__</code> שמסתיר את הערך הפרטי הוא הגנה מפני הדפסה מקרית בלבד. קוד הקריפטוגרפיה הוא Python לימודי ומשתמש בזמן ריצה שאינו קבוע; לכן הוא מתאים להבנת המסלול ולבדיקות, לא לשמירת ערך. <a href="32-hardware-wallets.html">חומרה ואחסון מפתחות בפרק 32</a></p></section><section id="ch59-txid" data-terms=""><h2>59.5 מזהה עסקה, חתימה וגבול ההתחייבות</h2>
+<p>לאחר חתימה, <code>txid</code> הוא SHA-256 של הייצוג הקנוני של כל שדות העסקה <em>כולל החתימה</em>. זה שונה ממודל SegWit של Bitcoin, שבו יש הבחנה בין <code>txid</code> לבין <code>wtxid</code>. במודל שלנו שינוי חתימה יכול לשנות מזהה עסקה גם אם השדות הכלכליים נשארים; עם BIP 340 חתימה תקינה יכולה להיות מושפעת גם מבניית ה־nonce של החותם. אין לבנות על מזהה זה כהעתק מדויק של מזהי Bitcoin. <a href="18-transactions.html#ch18-identifiers">Txid ו־wtxid בפרק 18</a></p>
+<p>ה־nonce של החשבון מונע שימוש חוזר באותה עסקה לאחר שכבר נכנסה למצב הפעיל. הוא גם קובע סדר: אם הבא הוא 1, עסקה שמצהירה 2 תידחה. חתימה תקפה לבדה אינה מספיקה כדי להעביר כסף. המאמת צריך לבדוק יתרה, סדר, פורמט וכללי בלוק. כאן נראית ההפרדה בין "המורשה ביקש" לבין "הבקשה חוקית לפי מצב הרשת".</p></section><section id="ch59-merkle" data-terms=""><h2>59.6 התחייבות לרשימת עסקאות בעץ Merkle</h2>
+<p>לכל עסקה מחשבים <code>txid</code> בן 32 בתים. מחברים זוגות digest זה לצד זה ומחשבים SHA-256 של 64 הבתים; כשמספר העלים אי־זוגי, משכפלים את האחרון ברמה הזאת. במקרה של רשימה ריקה נבחר SHA-256 של מחרוזת בתים ריקה. התוצאה היא <code>root</code> בן 32 בתים שמתחייב לתוכן ולסדר העסקאות, בכפוף להנחות עמידות ה־hash ולהסתייגות אחת: בגלל שכפול העלה האחרון, לרשימות A,B,C ו־A,B,C,C יש אותו שורש. כאן הרשימה השנייה נדחית ממילא, כי העסקה הכפולה משתמשת ב־nonce שכבר נוצל. <a href="05-data-structures.html">עצים ומרקל בפרק 5</a></p>
+<p>אם יהיו שלוש עסקאות A,B,C, הרמה הבאה היא <code>H(A||B)</code> ו־<code>H(C||C)</code>, והשורש הוא <code>H(H(A||B)||H(C||C))</code>. החלפת סדר A ו־B תשנה בדרך כלל את השורש. המימוש הזה משתמש ב־SHA-256 יחיד ובקידוד פשוט; Bitcoin משתמש בכללים אחרים, כולל double SHA-256 וסדר בתים שמצריך זהירות. אין להשתמש בשורש שלנו כדי לאמת בלוק Bitcoin אמיתי. <a class="ref" href="#ch59-ref-bitcoin-whitepaper" aria-label="מקור 2">[2]</a></p></section><section id="ch59-header" data-terms=""><h2>59.7 Header: הבתים שמקבלים Proof of Work</h2>
+<p>כותרת הבלוק במודל היא מילון עם <code>chain</code>, <code>height</code>, <code>previous</code>, <code>miner</code>, <code>root</code> ו־<code>nonce</code>. <code>root</code> נגזר מרשימת העסקאות; <code>previous</code> הוא hash הכותרת של הבלוק הקודם; <code>miner</code> הוא המפתח הציבורי שיקבל את התגמול. אנו מקודדים את הכותרת ב־JSON הקנוני שהוגדר ומחשבים SHA-256 פעם אחת. חתימת עסקה אינה מכסה את כותרת הבלוק; כרייה אינה חותמת על העסקאות במפתח הכורה. אלו פעולות נפרדות. <a class="ref" href="#ch59-ref-python-json-312" aria-label="מקור 4">[4]</a> <a class="ref" href="#ch59-ref-python-hashlib-312" aria-label="מקור 5">[5]</a></p>
+<p>דוגמה: אם לבלוק בגובה 2 יש <code>previous=abc...</code> ושתי עסקאות, שינוי המקבל באחת משנה את חתימתה הדרושה, את <code>txid</code>, את שורש Merkle ולבסוף את hash הכותרת. גם החלפת <code>miner</code> משנה את hash הכותרת. אך תכונת hash בלבד אינה מוכיחה שהעסקאות תקפות; אימות התוכן הוא שלב נוסף. <a href="21-blocks-pow.html#ch21-header">מבנה בלוק Bitcoin בפרק 21</a></p></section><section id="ch59-work" data-terms=""><h2>59.8 כרייה: חיפוש Nonce מול יעד קבוע</h2>
+<p>היעד הלימודי הוא ש־hash הכותרת יתחיל בשני תווי hex אפס, כלומר שמונת הביטים הראשונים יהיו אפס. בהנחת פלט SHA-256 שמתנהג כמפוזר באופן אחיד לצורך החיפוש, הסתברות ההצלחה בניסיון אחד היא <code>1/256</code>; מספר הניסיונות הצפוי הוא 256. פונקציית <code>mine</code> מנסה <code>nonce=0,1,2,...</code> עד הגבול שניתן. כישלון בטווח חיפוש מוגבל אינו הוכחה שלא קיים nonce תקף בהמשך. <a class="ref" href="#ch59-ref-bitcoin-whitepaper" aria-label="מקור 2">[2]</a></p>
+<p>Bitcoin אינו בודק רק שתי ספרות אפס, ואינו משתמש בקושי קבוע שלנו. הוא משווה hash של header בינארי ל־target שמיוצג ב־nBits, ומתאים את יעד הקושי לאורך זמן לפי כלל פרוטוקול. ההסתברות 1/256 כאן נועדה לניסוי מהיר. היא אינה מספקת אבטחה ברשת פתוחה: מחשב רגיל יוכל לייצר שרשרת חלופית כמעט מייד. <a href="21-blocks-pow.html">Target וקושי בפרק 21</a></p></section><section id="ch59-genesis" data-terms=""><h2>59.9 Genesis וכללי הנפקה</h2>
+<p>הבלוק הראשון הוא קבוע בקוד: גובה 0, <code>previous</code> של 64 אפסים, רשימת עסקאות ריקה ו־nonce אפס. הוא נקודת התחלה מוסכמת ולא נכרה בתהליך הרגיל. כאשר מאמתים שרשרת שמורה, דורשים שהבלוק הראשון יהיה שווה בדיוק לקבוע הזה. בלי נקודת התחלה כזאת, תוקף יכול להגיש שרשרת בעלת כללים ראשוניים אחרים ולטעון שהיא אותה רשת. <a href="16-bitcoin-history.html">Genesis Block והיסטוריה בפרק 16</a></p>
+<p>בכל בלוק שאחרי genesis המודל מוסיף 50 יחידות לכתובת הכורה <em>לאחר</em> הפעלת העסקאות. לכן אי אפשר להוציא באותו בלוק את התגמול שטרם נוצר, ואין בלוק עם "coinbase transaction" מפורשת. הבחירה מפשטת לימוד של הנפקה, אך שונה במכוון ממבנה Bitcoin. התגמול אינו קטן ואינו מוגבל בסך מרבי, ולכן השרשרת הלימודית אינפלציונית ללא גבול. <a href="21-blocks-pow.html#ch21-halving">Coinbase ו־halving בפרק 21</a></p></section><section id="ch59-validation" data-terms=""><h2>59.10 סדר אימות בלוק וכתיבה אטומית בזיכרון</h2>
+<p><code>Chain.add</code> דורשת גובה מתאים, hash של הורה פעיל, כתובת כורה תקינה מבחינת פורמט, nonce בטווח, מספר עסקאות חסום ו־Proof of Work. אחר כך היא מעתיקה את מפות היתרות וה־nonce, מפעילה כל עסקה על העותק, מזכה את הכורה ומחליפה את המצב הפעיל רק אם הכול הצליח. אם עסקה שלישית בבלוק נכשלת, שתי הראשונות אינן נשארות במצב המקורי. זו אטומיות של קריאה לפונקציה בזיכרון, לא הבטחה לשחזור אחרי כיבוי באמצע כתיבה לדיסק.</p>
+<p>הסדר חשוב גם לאבטחה: אימות חתימה לפני שימוש בהוראת תשלום; בדיקת יתרה ורצף לפני חיסור; אימות שורש העסקאות וה־PoW לפני התחייבות למצב. מבנה Python פשוט הופך את האינווריאנטים לגלויים. במערכת ייצור יידרשו טיפול בסכומי ביניים, מגבלות משאבים, בדיקות על פני גרסאות, אחסון עמיד וניתוח איומי ביצועים. <a href="53-security-engineering.html">אינווריאנטים ובדיקות בפרק 53</a></p></section><section id="ch59-code" data-terms=""><h2>59.11 קוד המקור המלא של השרשרת</h2>
+<p>הקובץ הבא הוא המימוש המקורי לספר. אפשר לקרוא אותו מהגדרת הסכימה עד הדוגמה שבתחתית: קודם חתימה על digest של העסקה, אחר כך hash של רשימת העסקאות, ולבסוף אימות הבלוק והפעלתו. הוא תלוי ב־<bdi dir="ltr">signature_schemes.py</bdi> וב־<bdi dir="ltr">elliptic_curve.py</bdi> שבתיקיית דוגמאות Python; כל הקבצים נמצאים בפרויקט המקומי. להרצה מתוך שורש הפרויקט: <code>PYTHONPATH=examples/python python3 examples/python/toy_chain.py</code>. <a class="ref" href="#ch59-ref-bip340" aria-label="מקור 1">[1]</a></p>
+<figure class="code-block"><div class="code-header"><span>toy_chain.py</span><button type="button" data-copy aria-label="העתקת הקוד">להעתיק</button></div><pre><code class="language-python"><span class="tok-string">&quot;&quot;&quot;A small account-based blockchain for the book, NOT Bitcoin or production code.
+
+Uses the book&#x27;s pure-Python BIP340 teaching implementation, which is variable-time.
+No UTXO, fees, dynamic difficulty, secure key storage, or crash-safe persistence.
+Run with: PYTHONPATH=examples/python python3 examples/python/toy_chain.py
+&quot;&quot;&quot;</span>
+<span class="tok-keyword">from</span> dataclasses <span class="tok-keyword">import</span> dataclass, replace
+<span class="tok-keyword">from</span> hashlib <span class="tok-keyword">import</span> sha256
+<span class="tok-keyword">import</span> json
+<span class="tok-keyword">import</span> re
+
+<span class="tok-keyword">from</span> signature_schemes <span class="tok-keyword">import</span> schnorr_public, schnorr_sign, schnorr_verify
+
+
+CHAIN_ID = <span class="tok-string">&quot;BOOK-TOY-CHAIN-v1&quot;</span>
+POW_PREFIX = <span class="tok-string">&quot;00&quot;</span>  <span class="tok-comment"># Two hexadecimal zero digits: about one success per 256 tries.</span>
+REWARD = <span class="tok-number">50</span>
+MAX_AMOUNT = <span class="tok-number">2</span>**<span class="tok-number">63</span> - <span class="tok-number">1</span>
+MAX_TXS = <span class="tok-number">100</span>
+MAX_NONCE = <span class="tok-number">2</span>**<span class="tok-number">32</span> - <span class="tok-number">1</span>
+HEX32 = re.compile(<span class="tok-string">r&quot;[0-9a-f]{64}\Z&quot;</span>)
+HEX64 = re.compile(<span class="tok-string">r&quot;[0-9a-f]{128}\Z&quot;</span>)
+
+
+<span class="tok-keyword">def</span> canonical(value):
+    <span class="tok-string">&quot;&quot;&quot;One explicit byte encoding for this closed teaching schema, not generic JSON consensus.&quot;&quot;&quot;</span>
+    <span class="tok-keyword">return</span> json.dumps(value, sort_keys=<span class="tok-keyword">True</span>, separators=(<span class="tok-string">&quot;,&quot;</span>, <span class="tok-string">&quot;:&quot;</span>),
+                      ensure_ascii=<span class="tok-keyword">True</span>, allow_nan=<span class="tok-keyword">False</span>).encode(<span class="tok-string">&quot;ascii&quot;</span>)
+
+
+<span class="tok-keyword">def</span> digest(data):
+    <span class="tok-keyword">return</span> sha256(data).digest()
+
+
+<span class="tok-keyword">def</span> address_ok(value):
+    <span class="tok-keyword">return</span> type(value) <span class="tok-keyword">is</span> str <span class="tok-keyword">and</span> HEX32.fullmatch(value) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> <span class="tok-keyword">None</span>
+
+
+@dataclass(frozen=<span class="tok-keyword">True</span>)
+<span class="tok-keyword">class</span> Transfer:
+    public: str
+    recipient: str
+    amount: int
+    nonce: int
+    signature: str
+
+    <span class="tok-keyword">def</span> unsigned(self):
+        <span class="tok-keyword">return</span> {<span class="tok-string">&quot;chain&quot;</span>: CHAIN_ID, <span class="tok-string">&quot;public&quot;</span>: self.public, <span class="tok-string">&quot;recipient&quot;</span>: self.recipient,
+                <span class="tok-string">&quot;amount&quot;</span>: self.amount, <span class="tok-string">&quot;nonce&quot;</span>: self.nonce}
+
+    <span class="tok-keyword">def</span> signing_digest(self):
+        <span class="tok-keyword">return</span> digest(canonical(self.unsigned()))
+
+    <span class="tok-keyword">def</span> txid(self):
+        <span class="tok-keyword">return</span> digest(canonical({**self.unsigned(), <span class="tok-string">&quot;signature&quot;</span>: self.signature})).hex()
+
+
+<span class="tok-keyword">class</span> Wallet:
+    <span class="tok-keyword">def</span> __init__(self, private):
+        <span class="tok-keyword">if</span> type(private) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> int:
+            <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;private scalar must be an integer&quot;</span>)
+        self._private = private  <span class="tok-comment"># Educational storage only. No secure key handling.</span>
+        self.address = schnorr_public(private).hex()
+
+    <span class="tok-keyword">def</span> __repr__(self):
+        <span class="tok-keyword">return</span> <span class="tok-string">f&quot;Wallet(address={self.address[:12]}..., private=&lt;redacted&gt;)&quot;</span>
+
+    <span class="tok-keyword">def</span> transfer(self, recipient, amount, nonce):
+        unsigned = Transfer(self.address, recipient, amount, nonce, <span class="tok-string">&quot;&quot;</span>)
+        check_transfer_shape(unsigned, require_signature=<span class="tok-keyword">False</span>)
+        signature = schnorr_sign(self._private, unsigned.signing_digest(), bytes(<span class="tok-number">32</span>))
+        <span class="tok-keyword">return</span> replace(unsigned, signature=signature.hex())
+
+
+<span class="tok-keyword">def</span> check_transfer_shape(tx, require_signature=<span class="tok-keyword">True</span>):
+    <span class="tok-keyword">if</span> <span class="tok-keyword">not</span> isinstance(tx, Transfer) <span class="tok-keyword">or</span> <span class="tok-keyword">not</span> address_ok(tx.public) <span class="tok-keyword">or</span> <span class="tok-keyword">not</span> address_ok(tx.recipient):
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;malformed transfer address&quot;</span>)
+    <span class="tok-keyword">if</span> (type(tx.amount) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> int <span class="tok-keyword">or</span> <span class="tok-keyword">not</span> <span class="tok-number">1</span> &lt;= tx.amount &lt;= MAX_AMOUNT
+            <span class="tok-keyword">or</span> type(tx.nonce) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> int <span class="tok-keyword">or</span> <span class="tok-keyword">not</span> <span class="tok-number">0</span> &lt;= tx.nonce &lt;= MAX_NONCE):
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;invalid amount or sequence nonce&quot;</span>)
+    <span class="tok-keyword">if</span> require_signature <span class="tok-keyword">and</span> (type(tx.signature) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> str <span class="tok-keyword">or</span> HEX64.fullmatch(tx.signature) <span class="tok-keyword">is</span> <span class="tok-keyword">None</span>):
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;malformed signature&quot;</span>)
+
+
+<span class="tok-keyword">def</span> apply_transfer(balances, nonces, tx):
+    <span class="tok-string">&quot;&quot;&quot;Mutate candidate state only. Caller copies state before committing it.&quot;&quot;&quot;</span>
+    check_transfer_shape(tx)
+    <span class="tok-keyword">if</span> <span class="tok-keyword">not</span> schnorr_verify(bytes.fromhex(tx.public), tx.signing_digest(),
+                          bytes.fromhex(tx.signature)):
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;invalid signature&quot;</span>)
+    <span class="tok-keyword">if</span> tx.nonce != nonces.get(tx.public, <span class="tok-number">0</span>):
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;replayed or out-of-order transfer&quot;</span>)
+    <span class="tok-keyword">if</span> balances.get(tx.public, <span class="tok-number">0</span>) &lt; tx.amount:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;insufficient balance&quot;</span>)
+    balances[tx.public] -= tx.amount
+    balances[tx.recipient] = balances.get(tx.recipient, <span class="tok-number">0</span>) + tx.amount
+    nonces[tx.public] = tx.nonce + <span class="tok-number">1</span>
+
+
+<span class="tok-keyword">def</span> merkle_root(transfers):
+    <span class="tok-string">&quot;&quot;&quot;Single-SHA256 pair tree; deliberately different from Bitcoin&#x27;s Merkle tree.&quot;&quot;&quot;</span>
+    level = [bytes.fromhex(tx.txid()) <span class="tok-keyword">for</span> tx <span class="tok-keyword">in</span> transfers]
+    <span class="tok-keyword">if</span> <span class="tok-keyword">not</span> level:
+        <span class="tok-keyword">return</span> digest(<span class="tok-string">b&quot;&quot;</span>).hex()
+    <span class="tok-keyword">while</span> len(level) &gt; <span class="tok-number">1</span>:
+        <span class="tok-keyword">if</span> len(level) % <span class="tok-number">2</span>:
+            level.append(level[-<span class="tok-number">1</span>])
+        level = [digest(level[i] + level[i + <span class="tok-number">1</span>]) <span class="tok-keyword">for</span> i <span class="tok-keyword">in</span> range(<span class="tok-number">0</span>, len(level), <span class="tok-number">2</span>)]
+    <span class="tok-keyword">return</span> level[<span class="tok-number">0</span>].hex()
+
+
+@dataclass(frozen=<span class="tok-keyword">True</span>)
+<span class="tok-keyword">class</span> Block:
+    height: int
+    previous: str
+    miner: str
+    transfers: tuple[Transfer, ...]
+    nonce: int
+
+    <span class="tok-keyword">def</span> header(self):
+        <span class="tok-keyword">return</span> {<span class="tok-string">&quot;chain&quot;</span>: CHAIN_ID, <span class="tok-string">&quot;height&quot;</span>: self.height, <span class="tok-string">&quot;previous&quot;</span>: self.previous,
+                <span class="tok-string">&quot;miner&quot;</span>: self.miner, <span class="tok-string">&quot;root&quot;</span>: merkle_root(self.transfers), <span class="tok-string">&quot;nonce&quot;</span>: self.nonce}
+
+    <span class="tok-keyword">def</span> hash(self):
+        <span class="tok-keyword">return</span> digest(canonical(self.header())).hex()
+
+
+GENESIS = Block(<span class="tok-number">0</span>, <span class="tok-string">&quot;0&quot;</span> * <span class="tok-number">64</span>, <span class="tok-string">&quot;0&quot;</span> * <span class="tok-number">64</span>, (), <span class="tok-number">0</span>)
+
+
+<span class="tok-keyword">def</span> mine(block, max_tries=<span class="tok-number">1_000_000</span>):
+    <span class="tok-keyword">if</span> type(max_tries) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> int <span class="tok-keyword">or</span> <span class="tok-keyword">not</span> <span class="tok-number">1</span> &lt;= max_tries &lt;= MAX_NONCE + <span class="tok-number">1</span>:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;invalid search bound&quot;</span>)
+    <span class="tok-keyword">for</span> nonce <span class="tok-keyword">in</span> range(max_tries):
+        candidate = replace(block, nonce=nonce)
+        <span class="tok-keyword">if</span> candidate.hash().startswith(POW_PREFIX):
+            <span class="tok-keyword">return</span> candidate
+    <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;no proof found within search bound&quot;</span>)
+
+
+<span class="tok-keyword">class</span> Chain:
+    <span class="tok-keyword">def</span> __init__(self):
+        self.blocks = [GENESIS]
+        self.balances = {}
+        self.nonces = {}
+
+    @property
+    <span class="tok-keyword">def</span> tip(self):
+        <span class="tok-keyword">return</span> self.blocks[-<span class="tok-number">1</span>]
+
+    <span class="tok-keyword">def</span> add(self, block):
+        <span class="tok-keyword">if</span> <span class="tok-keyword">not</span> isinstance(block, Block) <span class="tok-keyword">or</span> type(block.height) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> int:
+            <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;malformed block&quot;</span>)
+        <span class="tok-keyword">if</span> block.height != len(self.blocks) <span class="tok-keyword">or</span> block.previous != self.tip.hash():
+            <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;height or parent mismatch&quot;</span>)
+        <span class="tok-keyword">if</span> <span class="tok-keyword">not</span> address_ok(block.miner) <span class="tok-keyword">or</span> type(block.nonce) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> int <span class="tok-keyword">or</span> <span class="tok-keyword">not</span> <span class="tok-number">0</span> &lt;= block.nonce &lt;= MAX_NONCE:
+            <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;invalid miner or block nonce&quot;</span>)
+        <span class="tok-keyword">if</span> type(block.transfers) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> tuple <span class="tok-keyword">or</span> len(block.transfers) &gt; MAX_TXS:
+            <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;invalid transaction list&quot;</span>)
+        <span class="tok-keyword">for</span> tx <span class="tok-keyword">in</span> block.transfers:
+            check_transfer_shape(tx)
+        <span class="tok-keyword">if</span> <span class="tok-keyword">not</span> block.hash().startswith(POW_PREFIX):
+            <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;proof of work below toy target not found&quot;</span>)
+        balances, nonces = dict(self.balances), dict(self.nonces)
+        <span class="tok-keyword">for</span> tx <span class="tok-keyword">in</span> block.transfers:
+            apply_transfer(balances, nonces, tx)
+        balances[block.miner] = balances.get(block.miner, <span class="tok-number">0</span>) + REWARD
+        self.blocks.append(block)
+        self.balances, self.nonces = balances, nonces
+
+    <span class="tok-keyword">def</span> make_block(self, miner, transfers=()):
+        <span class="tok-keyword">if</span> <span class="tok-keyword">not</span> isinstance(miner, Wallet):
+            <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;miner wallet required&quot;</span>)
+        <span class="tok-keyword">return</span> mine(Block(len(self.blocks), self.tip.hash(), miner.address,
+                          tuple(transfers), <span class="tok-number">0</span>))
+
+    @classmethod
+    <span class="tok-keyword">def</span> replay(cls, blocks):
+        blocks = tuple(blocks)
+        <span class="tok-keyword">if</span> <span class="tok-keyword">not</span> blocks <span class="tok-keyword">or</span> blocks[<span class="tok-number">0</span>] != GENESIS:
+            <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;unknown genesis&quot;</span>)
+        candidate = cls()
+        <span class="tok-keyword">for</span> block <span class="tok-keyword">in</span> blocks[<span class="tok-number">1</span>:]:
+            candidate.add(block)
+        <span class="tok-keyword">return</span> candidate
+
+
+<span class="tok-keyword">if</span> __name__ == <span class="tok-string">&quot;__main__&quot;</span>:
+    alice, bob = Wallet(<span class="tok-number">3</span>), Wallet(<span class="tok-number">5</span>)  <span class="tok-comment"># Public test scalars, NEVER use for funds.</span>
+    chain = Chain()
+    chain.add(chain.make_block(alice))  <span class="tok-comment"># First block creates 50 toy units.</span>
+    payment = alice.transfer(bob.address, <span class="tok-number">12</span>, chain.nonces.get(alice.address, <span class="tok-number">0</span>))
+    chain.add(chain.make_block(bob, (payment,)))
+    <span class="tok-keyword">assert</span> Chain.replay(chain.blocks).balances == chain.balances
+    print(<span class="tok-string">&quot;heights:&quot;</span>, [b.height <span class="tok-keyword">for</span> b <span class="tok-keyword">in</span> chain.blocks])
+    print(<span class="tok-string">&quot;balances:&quot;</span>, {<span class="tok-string">&quot;Alice&quot;</span>: chain.balances[alice.address],
+                         <span class="tok-string">&quot;Bob&quot;</span>: chain.balances[bob.address]})
+</code></pre></figure><p class="code-caption">דוגמה 59.1. קוד מקורי לספר · מקור: <bdi dir="ltr">examples/python/toy_chain.py</bdi></p>
+<p>בפלט הדוגמה, בלוק 1 מעניק 50 יחידות ל־Alice, והיא מעבירה 12 ל־Bob בבלוק 2. Bob מקבל גם את תגמול בלוק 2, ולכן היתרות הן 38 ו־62. המבחן <code>Chain.replay</code> בונה מחדש מצב מן הבלוקים; הוא אינו סומך על מפות היתרות ששמרה ההרצה הקודמת. זו בדיקה חשובה של כלל המעבר. אין להסיק משוויון הפלט שהקוד עמיד לתוקף בעל כוח חישוב משמעותי.</p></section><section id="ch59-experiment" data-terms=""><h2>59.12 ניסוי מבוקר: נשתיל שגיאה ונראה היכן היא נעצרת</h2>
+<p>חתמו על העברת 12 ואז שנו את <code>amount</code> ל־13 בלי לחתום מחדש. כרו בלוק חדש עם העסקה ששונתה: הכותרת עשויה לעמוד ביעד ה־PoW, אך <code>apply_transfer</code> תדחה את החתימה כי digest של השדות השתנה. לעומת זאת, אם תשאירו את החתימה ותשנו רק את <code>miner</code>, תצטרכו לכרות מחדש; חתימות העסקאות יכולות להישאר תקפות כי הכורה אינו חלק מן ההודעה שעליה חתמו. שני הניסויים מפרידים בין תקפות עסקה לתקפות הוכחת עבודה.</p>
+<p>נסו גם להכניס אותה עסקה פעמיים בשני בלוקים. החתימה תקפה בשניהם, אבל בבלוק השני ה־nonce נמוך מן הרצף הצפוי ולכן העסקה נדחית. לבסוף נסו עסקה של 51 יחידות כאשר השולח קיבל רק 50. החתימה תעבור; בדיקת היתרה תדחה. שלוש הדחיות מראות שחתימה היא תנאי אחד בלבד במערכת של כללים. <a href="19-script.html">בדיקת עסקאות Bitcoin בפרק 19</a></p></section><section id="ch59-invariants" data-terms=""><h2>59.13 אינווריאנטים שאפשר לבדוק</h2>
+<p>ננסח שלושה אינווריאנטים. ראשית, אף יתרה אינה שלילית אחרי בלוק תקף. שנית, כל העברה מעבירה בדיוק את הסכום מן השולח למקבל, ולכן סכום היתרות משתנה רק ב־50 יחידות לכל בלוק שאחרי genesis; אם שולח ומקבל זהים, שני העדכונים עדיין שומרים על הסכום. שלישית, ה־nonce של חשבון עולה ב־1 בדיוק לכל עסקה שלו שהתקבלה. בדיקה של תרחיש אחד אינה הוכחה כללית, אבל אפשר להפעיל תרחישים חוקיים ובלתי חוקיים כדי לגלות שגיאות. <a href="53-security-engineering.html">תכונות ושימור מצב בפרק 53</a></p>
+<p>קחו בלוק עם שתי עסקאות תקפות ועוד אחת עם יתרה חסרה. אם המימוש היה מעדכן את המפה המקורית תוך כדי ואינו מבצע rollback, שני התשלומים הראשונים היו נשארים למרות דחיית הבלוק. המימוש כאן מעתיק מפות לפני עיבוד ומתחייב אליהן רק בסוף. המבחן צריך להשוות מצב לפני הכישלון ואחריו, כולל גובה השרשרת, יתרות ו־nonces, ולא רק לוודא שנזרקה חריגה.</p></section><section id="ch59-security" data-terms=""><h2>59.14 רשימת גבולות האבטחה של המודל</h2>
+<p>החתימה ממומשת ב־Python טהור לצורכי לימוד ואינה עמידה לאיומי זמן, זיכרון או ערוץ צדדי. ה־PoW של שמונה ביטים זול מאוד. אין עמלה שתבלום spam, אין התאמת קושי, אין מגבלת גודל בבתים לכל שדה, ואין מנגנון לגלות אם מפתח פרטי נגנב. המודל מכיר כתובת לפי פורמט hex, אך אינו דורש שהמקבל יהיה מפתח ציבורי בר־שימוש; שליחה לכתובת שאינה קשורה למפתח שניתן לשחזר עלולה לנעול יחידות. כל אלה סיבות לא להשתמש בו ככסף אמיתי.</p>
+<p>גם גבולות המודל הכלכלי שונים: התגמול 50 לנצח, אין halving ואין עמלות. צומת אינו משווה שרשראות מתחרות בפרק זה. השאלה מי רשאי להציע בלוק נענית רק בבדיקת hash הזול. בפרק הבא נוסיף הפצת בלוקים בין צמתים ובחירת ענף, אך לא נבטל בכך את חסרונות הקריפטוגרפיה, האחסון והכלכלה. <a href="60-build-network.html">מערכת מרובת צמתים</a></p></section><section id="ch59-btc" data-terms=""><h2>59.15 מה צריך להשתנות כדי להתקרב ל־Bitcoin?</h2>
+<p>ראשית, צריך להחליף חשבונות ו־nonce במודל UTXO עם inputs שמצביעים ל־outpoints ו־outputs חדשים, כולל כללי Script וחתימות לפי סוג ההוצאה. שנית, צריך סריאליזציה בינארית מדויקת של עסקאות ו־headers, מזהי <code>txid</code> ו־<code>wtxid</code>, עץ Merkle והתחייבות witness לפי כללי Bitcoin. שלישית, ה־target ב־nBits, התאמת קושי, תגמול תלוי גובה, כללי coinbase, עמלות ומשקל בלוק. <a href="18-transactions.html">בלוקים ו־UTXO בפרקים 18–22</a></p>
+<p>רביעית, קוד רשת צריך להתמודד עם עמיתים לא אמינים, הורדת היסטוריה, mempool, reorg, עמידות דיסק ותאימות לאורך גרסאות. חמישית, נדרשים מבחני קונצנזוס, וקטורים, ביקורת אבטחה והגנה מפני DoS. אי אפשר להוסיף את כל אלה כ"עוד כמה שורות" בלי לשנות את חוזה המערכת. דווקא ההשוואה הזאת היא ערך המימוש הלימודי: אפשר לראות איזה כלל חסר ומדוע הוא חשוב. <a class="ref" href="#ch59-ref-bitcoin-core-validation" aria-label="מקור 3">[3]</a></p></section><section id="ch59-figure" data-terms=""><h2>59.16 תרשים זרימת הבתים</h2>
+<figure class="dg"><div class="dgb"><ol class="fl wrap w3"><li class="k1"><div><b>שדות עסקה</b></div></li><li class="k1"><div><b>בתים קנוניים</b></div></li><li class="k1"><div><b>חתימה ו־txid</b></div></li><li class="k2"><div><b>Merkle root</b></div></li><li class="k2"><div><b>Header + Nonce</b></div></li><li class="k3"><div><b>PoW ואימות</b></div></li></ol></div><figcaption>תרשים 59.1. כל חץ הוא מעבר מוגדר בקוד; האימות מחזיר את אותם בתים ומחשב אותם מחדש.</figcaption></figure></section><section id="ch59-run" data-terms=""><h2>59.17 איך להריץ ולבדוק מקומית</h2>
+<p>בתיקיית הפרויקט, הפקודה <code>PYTHONPATH=examples/python python3 examples/python/toy_chain.py</code> מפעילה דוגמה עם שני ארנקים ובלוק תשלום. בדיקות היחידה נמצאות ב־<bdi dir="ltr">tests/test_toy_chain.py</bdi>. הן בודקות מפתח ידוע מווקטור BIP 340, קידוד שדות, replay מלא, שינוי סכום או מקבל אחרי חתימה, ניסיון הוצאה מעבר ליתרה, nonce חוזר, בלוק עם הורה שגוי ואטומיות בכשל. אין צורך ברשת או בחשבון. אם <code>python3</code> הכללי מצביע לגרסה ישנה, יש להשתמש בנתיב סביבת Python המתועד בקובץ ההמשך של הפרויקט.</p>
+<p>יש לקרוא את תוצאות הבדיקות לפי מה שהן מוכיחות: הן מגלות נסיגות במימוש הספציפי ובדוגמאות שנבחרו. הן אינן מוכיחות בטיחות קריפטוגרפית, חוסר אפשרות ל־fork או התאמה ל־Bitcoin Core. בהמשך נרחיב את ניסוי הכשלים לרשת קטנה שבה הודעות יכולות להתעכב ולהגיע בסדר אחר. <a href="60-build-network.html">הפרק הבא</a></p></section><section id="ch59-exercises" data-terms=""><h2>59.18 שאלות בדיקה</h2>
+<ol><li>כתבו את רשימת השדות המדויקת שנחתמת. מדוע החתימה אינה בתוכה, ומדוע <code>miner</code> אינו בתוכה?</li><li>חשבו הסתברות לקבל hash שמתחיל ב־<code>00</code> בשני תווי hex והסבירו למה זו אינה רמת אבטחה מעשית.</li><li>מה יקרה לעסקה אם תשנו את <code>nonce</code> אחרי חתימה? ומה יקרה אם תגישו שוב אותה עסקה אחרי שנכללה בבלוק?</li><li>הציעו מבחן שיכול לגלות עדכון חלקי של מצב כאשר העסקה האחרונה בבלוק נכשלת.</li><li>בחרו כלל אחד מ־Bitcoin שהמודל אינו מממש והסבירו איזה סוג תקלה היעדרו מאפשר.</li></ol>
+<p>כשאתם משנים את הקוד, הריצו את בדיקות השרשרת לפני הוספת רכיב רשת. אחרת שגיאה במסלול הבתים המקומי תיראה בטעות כמו תקלה בהפצת הודעות.</p></section><section id="ch59-add1" data-terms=""><h2>59.19 ניסוי: משנים 12 ל־13</h2>
+<p>הרצנו את הקוד של הפרק. Alice כורה בלוק, שולחת ל־Bob 12 יחידות, ו־Bob כורה את הבלוק השני. עכשיו משנים בבלוק השני את הסכום ל־13 ובודקים מה השתנה:</p>
+<div class="scroll" tabindex="0"><table><thead><tr><th scope="col">שדה</th><th scope="col">תשלום של 12</th><th scope="col">תשלום של 13</th></tr></thead><tbody><tr><td>txid</td><td>d1796593484d…</td><td>89f124702db4…</td></tr><tr><td><bdi dir="ltr">Merkle root</bdi></td><td>d1796593484d…</td><td>89f124702db4…</td></tr><tr><td>hash של הבלוק</td><td>00d2c45a404b…</td><td>4f5b6b233e3b…</td></tr></tbody></table></div>
+<p>שני הדברים הראשונים זהים כי בבלוק יש עסקה אחת, והעץ שלה הוא העלה עצמו. בשורה האחרונה האפסים בהתחלה נעלמו, ולכן הבלוק לא עומד ביעד.</p>
+<p>מה יקרה אם מישהו ינסה להכניס את השינוי? ניסינו שתי דרכים. בראשונה שינינו את הסכום והשארנו את ה־nonce של הבלוק. <code>Chain.add</code> דחה עם "proof of work below toy target not found". בשנייה כרינו את הבלוק מחדש עם הסכום החדש, אבל עם החתימה הישנה של Alice. העבודה הייתה תקינה, והדחייה הגיעה מהשלב הבא: "invalid signature".</p>
+<p>כלומר, הוכחת העבודה מגנה על ההיסטוריה, והחתימה מגנה על הכסף. תוקף עם הרבה כוח חישוב יכול לעבור את הראשונה ולא את השנייה. רק Alice יכולה לחתום על 13.</p></section><section id="ch59-add2" data-terms=""><h2>59.20 כמה ניסיונות באמת צריך</h2>
+<p>היעד בפרק הוא hash שמתחיל ב־00, כלומר סיכוי של 1 ל־256 בכל ניסיון. כרינו 200 בלוקים וספרנו:</p>
+<div class="scroll" tabindex="0"><table><thead><tr><th scope="col">מדד</th><th scope="col">מה יצא</th><th scope="col">מה צפוי</th></tr></thead><tbody><tr><td>ממוצע</td><td>241</td><td>256</td></tr><tr><td>חציון</td><td>148</td><td>177</td></tr><tr><td>הבלוק המהיר ביותר</td><td>6 ניסיונות</td><td></td></tr><tr><td>הבלוק האיטי ביותר</td><td>1,498 ניסיונות</td><td></td></tr><tr><td>יותר מ־512 ניסיונות</td><td>12%</td><td>13.5%</td></tr></tbody></table></div>
+<p>החציון נמוך מהממוצע: רוב הבלוקים נמצאים מהר, ומעטים לוקחים הרבה יותר. לכן ב־Bitcoin רואים לפעמים בלוק אחרי שנייה ולפעמים אחרי שעה, אף שהממוצע הוא עשר דקות. זה לא סימן לתקלה.</p>
+<p>עוד דבר שרואים בניסוי: אין "התקדמות". אחרי 500 ניסיונות כושלים הסיכוי של הניסיון הבא הוא עדיין 1 ל־256. כורה שעובד שעה לא קרוב יותר לבלוק ממי שהתחיל עכשיו.</p></section><section id="ch59-sources" data-terms=""><h2>מקורות והעמקה</h2><p>סקירת המקורות לפרק תועדה ב־29.10.2026; תאריך בדיקה מאוחר יותר מופיע ליד מקור שנוסף לאחר מכן. ההפניות תומכות בטענות הסמוכות להן; קטעי קוד חיצוניים מסומנים ומיוחסים בנפרד. יתר הדוגמאות, התרשימים והתרגילים מקוריים. אין בפרק נתוני שוק חיים.</p><ol><li id="ch59-ref-bip340"><a dir="auto" href="https://github.com/bitcoin/bips/blob/master/bip-0340.mediawiki" rel="noreferrer">BIP340: Schnorr Signatures for secp256k1</a><span class="source-note">Pieter Wuille, Jonas Nick, Tim Ruffing · Assigned 2020-01-19; accessed 2026-10-18 · נבדק: 2026-10-18</span><span class="source-note">נבדקו Default Signing, Verification, קידודי x-only והודעות באורך משתנה. מקור מתעדכן; אין כאן קביעה של גרסת Bitcoin Core.</span></li><li id="ch59-ref-bitcoin-whitepaper"><a dir="auto" href="https://bitcoin.org/bitcoin.pdf" rel="noreferrer">Bitcoin: A Peer-to-Peer Electronic Cash System</a><span class="source-note">Satoshi Nakamoto · 2008 · נבדק: 2026-10-18</span><span class="source-note">בפרק 3: התקציר וסעיפים 1–2, בעיית ההוצאה הכפולה ומגבלות חתימות בלבד. המאמר אינו משמש מפרט עדכני של Bitcoin Core.</span></li><li id="ch59-ref-bitcoin-core-validation"><a dir="auto" href="https://github.com/bitcoin/bitcoin/blob/master/src/validation.cpp" rel="noreferrer">src/validation.cpp</a><span class="source-note">Bitcoin Core contributors · rolling master; accessed 2026-10-29 · נבדק: 2026-10-29</span><span class="source-note">קוד מקור ראשוני להקשר של אימות ושרשרת פעילה; הפניה לענף מתעדכן ולא לגרסה נעולה.</span></li><li id="ch59-ref-python-json-312"><a dir="auto" href="https://docs.python.org/3.12/library/json.html" rel="noreferrer">json — JSON encoder and decoder, Python 3.12 documentation</a><span class="source-note">Python Software Foundation · Python 3.12 · נבדק: 2026-10-29</span><span class="source-note">sort_keys, separators, object_pairs_hook ומגבלות בפענוח קלט לא אמין.</span></li><li id="ch59-ref-python-hashlib-312"><a dir="auto" href="https://docs.python.org/3.12/library/hashlib.html" rel="noreferrer">hashlib — Secure hashes and message digests, Python 3.12 documentation</a><span class="source-note">Python Software Foundation · Python 3.12 · נבדק: 2026-10-29</span><span class="source-note">ממשק SHA-256 על בתים; הקוד הלימודי בספר מקורי.</span></li></ol></section></div><aside class="rail"><details open><summary>בפרק הזה</summary><ol><li><a href="#ch59-goal">59.1 מה נבנה ומה נוכל להוכיח</a></li><li><a href="#ch59-state">59.2 נגדיר מצב לפני שנגדיר בלוק</a></li><li><a href="#ch59-encoding">59.3 סריאליזציה קנונית: על מה בדיוק חותמים?</a></li><li><a href="#ch59-wallet">59.4 ארנק, מפתח וחתימה</a></li><li><a href="#ch59-txid">59.5 מזהה עסקה, חתימה וגבול ההתחייבות</a></li><li><a href="#ch59-merkle">59.6 התחייבות לרשימת עסקאות בעץ Merkle</a></li><li><a href="#ch59-header">59.7 Header: הבתים שמקבלים Proof of Work</a></li><li><a href="#ch59-work">59.8 כרייה: חיפוש Nonce מול יעד קבוע</a></li><li><a href="#ch59-genesis">59.9 Genesis וכללי הנפקה</a></li><li><a href="#ch59-validation">59.10 סדר אימות בלוק וכתיבה אטומית בזיכרון</a></li><li><a href="#ch59-code">59.11 קוד המקור המלא של השרשרת</a></li><li><a href="#ch59-experiment">59.12 ניסוי מבוקר: נשתיל שגיאה ונראה היכן היא נעצרת</a></li><li><a href="#ch59-invariants">59.13 אינווריאנטים שאפשר לבדוק</a></li><li><a href="#ch59-security">59.14 רשימת גבולות האבטחה של המודל</a></li><li><a href="#ch59-btc">59.15 מה צריך להשתנות כדי להתקרב ל־Bitcoin?</a></li><li><a href="#ch59-figure">59.16 תרשים זרימת הבתים</a></li><li><a href="#ch59-run">59.17 איך להריץ ולבדוק מקומית</a></li><li><a href="#ch59-exercises">59.18 שאלות בדיקה</a></li><li><a href="#ch59-add1">59.19 ניסוי: משנים 12 ל־13</a></li><li><a href="#ch59-add2">59.20 כמה ניסיונות באמת צריך</a></li><li><a href="#ch59-sources">מקורות והעמקה</a></li></ol></details><div class="notes live"></div></aside></div><footer class="cfoot"><button class="done" data-complete="59" aria-pressed="false">לסמן שקראתי</button><a class="next" href="60-build-network.html"><small>הפרק הבא</small>מערכת מרובת צמתים</a><a class="prev" href="58-cbdcs.html">הפרק הקודם: CBDCs ומערכות מורשות</a></footer></article><script type="application/json" id="terms">{"toy-chain": {"h": "שרשרת לימודית", "e": "Toy Blockchain", "d": "מודל מצומצם של עסקאות, בלוקים וכללי אימות המיועד להבנה ולבדיקה, ולא לשמירת ערך אמיתי."}, "canonical-serialization": {"h": "סריאליזציה קנונית", "e": "Canonical Serialization", "d": "מיפוי מוגדר חד־משמעית של ערך לרצף בתים לצורך hash, חתימה והשוואה."}}</script></main>
+<dialog id="menu" aria-label="כל הפרקים"></dialog>
+<dialog id="search" aria-label="חיפוש"><form method="dialog"><label class="sr" for="q">חיפוש בספר</label><input id="q" type="search" placeholder="מושג, ביטוי או שם" autocomplete="off"><button>סגירה</button></form><div class="hits" aria-live="polite"></div></dialog>
+<div class="toast" role="status"></div><div class="pop" hidden></div><script src="../assets/chapters.js" defer></script><script src="../assets/app.js" defer></script></body></html>

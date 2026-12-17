@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl" data-root="../"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>מערכת מרובת צמתים | הנדסת מערכות קריפטו</title><meta name="description" content="הפצת עסקאות ובלוקים בין צמתים, ענפים מתחרים, reorg ושחזור לאחר שמירה."><meta property="og:title" content="מערכת מרובת צמתים | הנדסת מערכות קריפטו"><meta property="og:description" content="הפצת עסקאות ובלוקים בין צמתים, ענפים מתחרים, reorg ושחזור לאחר שמירה."><meta name="theme-color" content="#1a1846"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%231a1846' d='M0 0h32v32H0z'/%3E%3Cpath fill='%238f9bff' d='M5 5h6v6H5zM21 5h6v6h-6zM13 13h6v6h-6zM5 21h6v6H5z'/%3E%3Cpath fill='%23ffd23f' d='M13 5h6v6h-6zM21 21h6v6h-6z'/%3E%3C/svg%3E"><link rel="stylesheet" href="../assets/style.css">
+<script>try{if(localStorage.getItem('ce:sheet')==='dark')document.documentElement.dataset.sheet='dark'}catch(e){}</script></head>
+<body data-view="chapter"><a class="skip" href="#main">דילוג לתוכן</a>
+<header class="top"><a class="brand" href="../index.html">הנדסת מערכות קריפטו</a><span class="now"></span><nav><a href="../glossary.html">מילון</a><button data-open="menu">כל הפרקים</button><button data-open="search" aria-keyshortcuts="Control+K Meta+K">חיפוש</button></nav><div class="progress"></div></header>
+<main id="main"><article id="chapter" data-chapter="60"><header class="chead"><p class="part">פרק 60, בניית Blockchain</p><h1>מערכת מרובת צמתים</h1><p class="lead">הפצת עסקאות ובלוקים בין צמתים, ענפים מתחרים, reorg ושחזור לאחר שמירה.</p>
+<div class="brief"><div><h2>בסיום הפרק תוכלו</h2><ul><li>לעקוב אחר הודעות כבתים ולזהות הבדל בין מדיניות mempool לכללי בלוק.</li><li>להסביר מדוע ענף צדדי נבדק מול אבותיו וכיצד מתרחש reorg.</li><li>להריץ ניסויי ניתוק, סדר מסירה ושחזור ולזהות את מגבלות המודל.</li></ul></div><div><h2>לפני שמתחילים</h2><p><a href="07-distributed-systems.html">7. יסודות מערכות מבוזרות</a><a href="22-bitcoin-consensus.html">22. Consensus, Forks ו־Reorganizations</a><a href="23-bitcoin-network.html">23. רשת Bitcoin וה־Mempool</a><a href="59-build-python.html">59. מימוש לימודי ב־Python</a></p><p class="facts">13 דקות קריאה. טיוטה ערוכה, מהדורה 0.1. סקירת מקורות: 29.10.2026.</p></div></div></header><div class="body"><div class="txt sheet"><section id="ch60-goal" data-terms=""><h2>60.1 מה משתנה כשמוסיפים צומת שני?</h2>
+<p>בפרק הקודם שרשרת אחת בדקה עסקאות ובלוקים לפי כללים מקומיים. כעת נפעיל כמה עותקים עצמאיים של אותו מאמת. לכל צומת מצב פעיל משלו, רשימת עסקאות ממתינות משלו ותור הודעות שיכול להתעכב. שני צמתים תקינים עלולים לראות היסטוריות שונות בזמן נתון, בלי שאחד מהם "טועה". השאלה החדשה היא כיצד מתקדמים מן היסטוריות מקומיות להסכמה מעשית על ענף אחד. <a href="59-build-python.html">השרשרת שנבנתה בפרק 59</a></p>
+<p>נבנה רשת דטרמיניסטית <em>בתוך תהליך Python אחד</em>. הודעות עוברות כבתים ומפוענחות מחדש, אך אין socket, גילוי עמיתים אוטומטי, הצפנת תעבורה או אימות זהות עמית. הבחירה מאפשרת לעצור את התור, לשנות סדר מסירה וליצור ניתוק בלי שמרוץ תזמון של מערכת ההפעלה יקלקל את הניסוי. כל מסקנה על רשת אינטרנט אמיתית מחייבת בדיקה נפרדת. <a href="06-networking.html">Peer-to-Peer בפרק 6</a></p></section><section id="ch60-wire" data-terms=""><h2>60.2 הודעה היא בתים, לא אובייקט Python משותף</h2>
+<p>אנו מגדירים שתי הודעות: <code>tx</code> נושאת עסקה ו־<code>block</code> נושאת בלוק. <code>encode_message</code> יוצר JSON קנוני ומחזיר <code>bytes</code>; <code>decode_message</code> בונה ממנו אובייקט חדש. אילו היינו מעבירים הפניה ישירה לאותו אובייקט בזיכרון, שינוי אצל השולח היה עשוי לשנות בדיעבד גם את מה שהמקבל "קיבל". מעבר בבתים מאלץ אותנו להגדיר גבול פרוטוקול ברור. <a class="ref" href="#ch60-ref-python-json-312" aria-label="מקור 4">[4]</a></p>
+<p>המפענח דוחה הודעה שגודלה מעל 64,000 בתים, שדות לא צפויים, מפתח JSON כפול, קבועים לא סופיים כגון <code>NaN</code>, ורשימת עסקאות בבלוק שארוכה מ־100. זהו גבול לימודי. במערכת אמיתית יש להגדיר מגבלות נפרדות למסגרת ההודעה, עומק קינון, זמן פענוח, זיכרון ושיעור הודעות לכל עמית. שימו לב ש־JSON תקין תחבירית עדיין יכול לשאת בלוק לא חוקי: אחרי פענוח נדרש אימות קונצנזוס מלא. <a href="04-bytes.html">סריאליזציה ואימות קלט בפרק 4</a></p></section><section id="ch60-peers" data-terms=""><h2>60.3 גרף עמיתים ותור מסירה</h2>
+<p><code>Network.peers</code> היא מפה משם צומת לקבוצת שכנים. <code>connect(A,B)</code> מוסיפה קשת דו־כיוונית; <code>disconnect</code> מסירה אותה. <code>Network.queue</code> מחזיקה שלשות <code>(sender, recipient, raw_bytes)</code>. קריאת <code>step()</code> מוסרת הודעה אחת, ו־<code>drain()</code> מוסרת עד גבול שנבחר. ניתוק לאחר שידור ולפני מסירה גורם להודעה שבתור להיזרק. כך אפשר להבחין בין "שודר" ל"התקבל". <a href="07-distributed-systems.html">זמני מסירה ומערכות מבוזרות בפרק 7</a></p>
+<p>אין כאן גילוי עמיתים ממשי: המשתמש מחבר שמות ידנית. ברשת פתוחה צומת צריך למצוא כתובות, לנסות חיבורים, לזהות עמיתים חוזרים ולהתמודד עם יריב שמציע אלפי זהויות. הוספת socket לבדה אינה פותרת את הבעיות האלה. היא רק מעבירה את אותה שאלת אמון לתווך בלתי צפוי יותר. <a href="52-protocol-attacks.html">Sybil ו־Eclipse בפרק 52</a></p></section><section id="ch60-gossip" data-terms=""><h2>60.4 Gossip, כפילויות והפסקת הצפה</h2>
+<p>כאשר צומת מקבל עסקה חדשה ומאשר אותה למדיניות ה־mempool שלו, הוא שולח אותה לכל שכניו מלבד השולח. בלוק חדש שאומת מועבר באותה דרך. אם A מחובר ל־B, B ל־C, ו־C ל־A, ההודעה יכולה לחזור במסלול אחר; בדיקת מזהה עסקה או hash של בלוק עוצרת שידור חוזר אינסופי. זה דגם מופשט של הפצה אפידמית, לא שחזור של פרוטוקול הודעות Bitcoin. <a class="ref" href="#ch60-ref-demers-epidemic" aria-label="מקור 3">[3]</a></p>
+<p>לא כל צומת יראה כל הודעה: ניתוק, דחיית עסקה או חוסר שכנים יכולים לעצור הפצה. <code>drain(limit)</code> מגביל גם את מספר המסירות בהדגמה, ולכן תור שלא התרוקן אינו הוכחה להתכנסות. בניסוי יש לבדוק בנפרד את גודל התור ואת מצב כל צומת. במערכת ייצור משתמשים גם בהכרזה על מזהה לפני שליחת גוף גדול, בקצבי שידור ובכללי DoS; הדגם שלנו שולח את הגוף המלא בכל העברה. <a href="23-bitcoin-network.html#ch23-handshake">פרוטוקול רשת Bitcoin בפרק 23</a></p></section><section id="ch60-mempool" data-terms=""><h2>60.5 Mempool הוא מדיניות מקומית, לא ספר חשבונות משותף</h2>
+<p>כאשר <code>receive_tx</code> מקבלת עסקה, היא בודקת צורה, חתימה, nonce ויתרה מול המצב הפעיל של הצומת. היא דוחה מזהה שכבר נכלל בשרשרת הפעילה או נמצא ב־mempool, וגם עסקה אחרת מאותו שולח עם אותו nonce. היא אינה מחליפה עסקה קיימת לפי עמלה, מפני שבמודל אין עמלות. סדר הכנסת העסקאות למילון הוא סדר הכרייה המקומי. שני צמתים יכולים לכן להחזיק mempool שונה ועדיין לציית לאותם כללי בלוק. <a href="23-bitcoin-network.html#ch23-mempool-policy">Mempool בפרק 23</a></p>
+<p>נניח שאליס מחזיקה 50 יחידות ושולחת ל־Bob עסקה של 40 עם nonce 0. ניסיון להגיש גם עסקה של 30 ל־Carol עם אותו nonce יידחה ככפילות; ניסיון להגיש אותה עם nonce 1 יידחה משום שהמצב הפעיל עדיין מצפה ל־0. לכן במודל הזה אפשר להחזיק לכל שולח לכל היותר עסקה ממתינה אחת, ואין שרשרת עסקאות תלויות ב־mempool. <code>Node.mine</code> מנסה לכלול את כולן, אך צומת אחר רשאי לכרות בלוק בלעדיהן, או שהן ייפסלו אחרי reorg. קבלה ל־mempool אינה הבטחת הכללה. <a href="23-bitcoin-network.html">בנייה ובחירה של עסקאות בפרק 23</a></p></section><section id="ch60-branches" data-terms=""><h2>60.6 בלוק צדדי אינו בהכרח בלוק פסול</h2>
+<p>צומת שומר ב־<code>known</code> בלוקים תקפים שראה, גם כאשר אינם חלק מן הענף הפעיל. כדי לבדוק בלוק חדש, הוא הולך לאחור דרך שדה <code>previous</code> עד genesis, בונה את מסלול האבות ומריץ <code>Chain.replay</code> על כל המסלול עם הבלוק החדש. לכן בלוק צדדי מאומת מול המצב של <em>ההורה שלו</em>, ולא מול היתרות של ראש השרשרת הפעילה. בלי ההבחנה הזאת, עסקה תקפה בענף חלופי הייתה נדחית רק מפני שענף אחר שינה בינתיים את היתרה. <a href="22-bitcoin-consensus.html#ch22-natural-fork">Fork ו־reorganization בפרק 22</a></p>
+<p>המחיר הוא חישובי: replay מן ההתחלה לכל בלוק הוא יקר, וגם שמירת כל הבלוקים בזיכרון אינה פתרון לטווח ארוך. מערכות אמיתיות משתמשות באינדקסים, מצב מצטבר, בדיקות תלויות־הקשר ואחסון דיסק, אך חייבות לשמר את אותה משמעות: היסטוריה חלופית נבדקת לפי אבותיה. <a class="ref" href="#ch60-ref-bitcoin-core-validation" aria-label="מקור 1">[1]</a></p></section><section id="ch60-orphans" data-terms="orphan-block"><h2>60.7 בלוק שהורהו טרם הגיע</h2>
+<p>הודעת בלוק יכולה להקדים את הודעת ההורה. הצומת אינו יכול להפעיל אותה עדיין, ולכן הוא שומר אותה ב־<a class="term" data-term="orphan-block" href="../glossary.html#glossary-orphan-block">מאגר יתומים</a> מוגבל ל־100 בלוקים. כשהורה מגיע ונבדק, הצומת מנסה שוב את הילדים הממתינים. אם ילד מתגלה כלא תקף ביחס להורה, הוא נדחה. המאגר הוא מנגנון לסדר מסירה בלבד; הוא אינו מתיר לדלג על בדיקת ההורה. <a href="23-bitcoin-network.html#ch23-headers">סנכרון בלוקים בפרק 23</a></p>
+<p>לפני ידיעת ההורה אפשר לבדוק רק צורה בסיסית של הילד. אפילו hash שמקיים לכאורה את היעד אינו מוכיח שקיימת היסטוריה תקפה מאחוריו. תוקף יכול להציף יתומים, ולכן יש גבול כמותי; במערכת אמיתית יידרשו גם כללי זמן, משאבים, בקשת אבות ושחרור זיכרון. בדגם שלנו יתום שלא יימצא לו הורה נשאר עד סוף חיי הצומת או עד הגעה לגבול, ואינו נשמר ב־snapshot. <a href="52-protocol-attacks.html">מתקפות משאבים ברשת בפרק 52</a></p></section><section id="ch60-choice" data-terms="fork-choice"><h2>60.8 כלל בחירת ענף והנחת העבודה השווה</h2>
+<p><a class="term" data-term="fork-choice" href="../glossary.html#glossary-fork-choice">כלל בחירת הענף</a> במודל פשוט במכוון: מפעילים מועמד רק אם מספר הבלוקים התקפים בו גדול ממספר הבלוקים בענף הפעיל. שוויון משאיר את הענף הקיים. הכלל שקול להשוואת עבודה מצטברת <em>רק במודל הזה</em>, משום שכל בלוק שאחרי genesis חייב לעמוד באותו יעד קבוע; אין התאמת קושי, ולכן לכל בלוק תוספת עבודה צפויה שווה. רשת עם יעדים משתנים אינה יכולה להשתמש בגובה לבדו. <a class="ref" href="#ch60-ref-bitcoin-whitepaper" aria-label="מקור 2">[2]</a></p>
+<p>גם במודל הקבוע, כלל שוויון מקומי אינו מבטיח ששני צמתים יבחרו מיד אותו ראש: A עשוי להחזיק את הענף הראשון שראה, ו־B את השני. אם אחד הענפים מתארך והבלוק מגיע לשניהם, הם יכולים לעבור אליו. הביטוי "קונצנזוס" מתאר כאן תהליך מותנה של התכנסות תחת הנחות על מסירת הודעות וכוח יצירת בלוקים, לא מנגנון שנותן הכרעה מיידית ובלתי הפיכה. <a href="07-distributed-systems.html">בטיחות וחיות בקונצנזוס בפרק 7</a></p></section><section id="ch60-partition" data-terms=""><h2>60.9 ניסוי ניתוק: שתי היסטוריות תקפות</h2>
+<p>חברו A ל־B, ואז נתקו אותם. A כורה בלוק 1A ו־B כורה בלוק 1B על אותו genesis. שניהם יכולים להיות תקפים. לאחר חיבור מחדש, כל צומת רואה שני ענפים בגובה 1 אך משאיר את הענף המקומי בגלל כלל השוויון. אם A כורה אחר כך בלוק 2A ומוסר אותו ל־B, המסלול A–2A ארוך מן הענף B–1B, ולכן B בונה מחדש את מצבו ועובר אליו. זהו reorganization. <a href="22-bitcoin-consensus.html#ch22-lab">דוגמת fork בפרק 22</a></p>
+<p>התיאור אינו מניח "הכרעה על פי רוב צמתים": מספר השמות בגרף אינו משקל הצבעה. בדגם PoW, מי שמצליח לייצר רצף עבודה תקף משנה את הענף המועדף. אך יעד של שמונה ביטים הופך יצירה כזאת לזולה מאוד, ולכן הניסוי ממחיש את <em>לוגיקת הבחירה</em> ולא את ביטחון Bitcoin נגד תוקף כלכלי. <a href="21-blocks-pow.html">עבודה, יעד והסתברות בפרק 21</a></p></section><section id="ch60-reorg" data-terms=""><h2>60.10 Reorg הוא החלפת מצב, לא שינוי של העבר עצמו</h2>
+<p><code>Node._activate</code> מקבלת שרשרת מועמדת שכבר עברה replay. היא מחליפה את השרשרת הפעילה, בונה קבוצת מזהי עסקאות שאושרו בענף החדש, ואז מנסה להחזיר ל־mempool עסקאות שהיו ממתינות או נכללו בענף הישן. כל עסקה נבדקת שוב מול המצב החדש. עסקה של אליס מענף ישן יכולה לחזור להיות ממתינה; עסקה אחרת עלולה להידחות כי nonce או יתרה השתנו. לכן "אישור אחד" אינו שקול לסופיות מוחלטת. <a href="22-bitcoin-consensus.html#ch22-confirmations">אישורים וסיכון Reorg בפרק 22</a></p>
+<p>סדר הניסיון להחזיר עסקאות הוא קודם עסקאות שהמתינו ואז עסקאות מן הענף הישן. זו מדיניות מקומית; היא אינה חוק קונצנזוס. אין rollback של מצב על ידי חיסור ידני של פעולות, אלא replay של הענף המועמד, המפחית שגיאות של ביטול חלקי. באחסון אמיתי replay מלא בכל שינוי יהיה יקר, ולכן תידרש אסטרטגיית undo או snapshot עם בדיקות שקילות. <a class="ref" href="#ch60-ref-bitcoin-core-validation" aria-label="מקור 1">[1]</a></p></section><section id="ch60-double" data-terms=""><h2>60.11 הוצאה כפולה בפרק הזה</h2>
+<p>נניח שאליס מחזיקה 50 יחידות. בענף אחד היא חותמת על תשלום 30 ל־Bob עם nonce 0; בענף אחר היא חותמת על תשלום 30 ל־Carol עם אותו nonce. כל ענף יכול להיות תקף לבדו. כאשר צומת בוחר ענף, רק אחת העסקאות יכולה להישאר מאושרת בו; השנייה מתנגשת עם מצב ה־nonce. ה־mempool עשוי לדחות אותה עוד קודם. זו אינה יכולת קריפטוגרפית למנוע מאליס לחתום פעמיים: הכללים מונעים משתי הפעולות הסותרות להופיע יחד בהיסטוריה פעילה אחת. <a href="22-bitcoin-consensus.html#ch22-majority">Double spending בפרק 22</a></p>
+<p>אם שירות סיפק מוצר לאחר שראה את הענף הראשון, מעבר לענף השני עלול להשאירו בלי התשלום שחשב שקיבל. לכן ספירת אישורים היא הערכת סיכון התלויה במודל האיום, לא תעודת סופיות דטרמיניסטית. ברשת הצעצוע גם 100 אישורים ניתנים לשכתוב בזול; אין לייחס להם את המשמעות הכלכלית של 100 אישורי Bitcoin. <a href="22-bitcoin-consensus.html#ch22-confirmations">סופיות מעשית בפרק 22</a></p></section><section id="ch60-code" data-terms=""><h2>60.12 קוד המקור של הרשת הלימודית</h2>
+<p>הקובץ הבא הוא מימוש מקורי לספר. קראו תחילה את פונקציות הקידוד והפענוח, אחר כך את <code>Node.receive_block</code> ואת <code>_activate</code>, ולבסוף את <code>Network.step</code>. כך אפשר לעקוב אחרי המסלול מן הבתים שהשולח יצר, דרך אימות בענף הנכון, עד החלפת מצב אם נבחר ענף ארוך יותר. הוא מסתמך על <bdi dir="ltr">toy_chain.py</bdi> מפרק 59. <a href="59-build-python.html">מימוש הבלוק והעסקה</a></p>
+<figure class="code-block"><div class="code-header"><span>toy_network.py</span><button type="button" data-copy aria-label="העתקת הקוד">להעתיק</button></div><pre><code class="language-python"><span class="tok-string">&quot;&quot;&quot;Deterministic in-process peer network for toy_chain, NOT a real P2P stack.
+
+Messages are encoded as bounded JSON bytes before delivery. A queue models delay,
+partitions and reordering; it does not provide sockets, authentication or DoS defence.
+Only the active chain is saved. A file fsync and replace are not a full durable DB.
+Run with: PYTHONPATH=examples/python python3 examples/python/toy_network.py
+&quot;&quot;&quot;</span>
+<span class="tok-keyword">from</span> collections <span class="tok-keyword">import</span> deque
+<span class="tok-keyword">from</span> pathlib <span class="tok-keyword">import</span> Path
+<span class="tok-keyword">import</span> json
+<span class="tok-keyword">import</span> os
+<span class="tok-keyword">import</span> tempfile
+
+<span class="tok-keyword">from</span> toy_chain <span class="tok-keyword">import</span> (Block, Chain, GENESIS, Transfer, Wallet, apply_transfer,
+                       canonical, check_transfer_shape)
+
+MAX_WIRE_BYTES = <span class="tok-number">64_000</span>
+MAX_ORPHANS = <span class="tok-number">100</span>
+
+
+<span class="tok-keyword">def</span> _exact(obj, keys):
+    <span class="tok-keyword">if</span> type(obj) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> dict <span class="tok-keyword">or</span> set(obj) != set(keys):
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;unexpected fields&quot;</span>)
+    <span class="tok-keyword">return</span> obj
+
+
+<span class="tok-keyword">def</span> transfer_obj(tx):
+    <span class="tok-keyword">return</span> {<span class="tok-string">&quot;public&quot;</span>: tx.public, <span class="tok-string">&quot;recipient&quot;</span>: tx.recipient, <span class="tok-string">&quot;amount&quot;</span>: tx.amount,
+            <span class="tok-string">&quot;nonce&quot;</span>: tx.nonce, <span class="tok-string">&quot;signature&quot;</span>: tx.signature}
+
+
+<span class="tok-keyword">def</span> transfer_from_obj(obj):
+    obj = _exact(obj, (<span class="tok-string">&quot;public&quot;</span>, <span class="tok-string">&quot;recipient&quot;</span>, <span class="tok-string">&quot;amount&quot;</span>, <span class="tok-string">&quot;nonce&quot;</span>, <span class="tok-string">&quot;signature&quot;</span>))
+    tx = Transfer(**obj)
+    check_transfer_shape(tx)
+    <span class="tok-keyword">return</span> tx
+
+
+<span class="tok-keyword">def</span> block_obj(block):
+    <span class="tok-keyword">return</span> {<span class="tok-string">&quot;height&quot;</span>: block.height, <span class="tok-string">&quot;previous&quot;</span>: block.previous, <span class="tok-string">&quot;miner&quot;</span>: block.miner,
+            <span class="tok-string">&quot;transfers&quot;</span>: [transfer_obj(tx) <span class="tok-keyword">for</span> tx <span class="tok-keyword">in</span> block.transfers], <span class="tok-string">&quot;nonce&quot;</span>: block.nonce}
+
+
+<span class="tok-keyword">def</span> block_from_obj(obj):
+    obj = _exact(obj, (<span class="tok-string">&quot;height&quot;</span>, <span class="tok-string">&quot;previous&quot;</span>, <span class="tok-string">&quot;miner&quot;</span>, <span class="tok-string">&quot;transfers&quot;</span>, <span class="tok-string">&quot;nonce&quot;</span>))
+    <span class="tok-keyword">if</span> type(obj[<span class="tok-string">&quot;transfers&quot;</span>]) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> list <span class="tok-keyword">or</span> len(obj[<span class="tok-string">&quot;transfers&quot;</span>]) &gt; <span class="tok-number">100</span>:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;invalid transfer list&quot;</span>)
+    <span class="tok-keyword">return</span> Block(obj[<span class="tok-string">&quot;height&quot;</span>], obj[<span class="tok-string">&quot;previous&quot;</span>], obj[<span class="tok-string">&quot;miner&quot;</span>],
+                 tuple(transfer_from_obj(x) <span class="tok-keyword">for</span> x <span class="tok-keyword">in</span> obj[<span class="tok-string">&quot;transfers&quot;</span>]), obj[<span class="tok-string">&quot;nonce&quot;</span>])
+
+
+<span class="tok-keyword">def</span> _no_duplicate_keys(pairs):
+    result = {}
+    <span class="tok-keyword">for</span> key, value <span class="tok-keyword">in</span> pairs:
+        <span class="tok-keyword">if</span> key <span class="tok-keyword">in</span> result:
+            <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;duplicate JSON key&quot;</span>)
+        result[key] = value
+    <span class="tok-keyword">return</span> result
+
+
+<span class="tok-keyword">def</span> decode_json(raw):
+    <span class="tok-keyword">if</span> type(raw) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> bytes <span class="tok-keyword">or</span> len(raw) &gt; MAX_WIRE_BYTES:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;message too large or not bytes&quot;</span>)
+    <span class="tok-keyword">try</span>:
+        <span class="tok-keyword">return</span> json.loads(raw.decode(<span class="tok-string">&quot;utf-8&quot;</span>), object_pairs_hook=_no_duplicate_keys,
+                          parse_constant=<span class="tok-keyword">lambda</span> _: (_ <span class="tok-keyword">for</span> _ <span class="tok-keyword">in</span> ()).throw(ValueError(<span class="tok-string">&quot;nonfinite JSON&quot;</span>)))
+    <span class="tok-keyword">except</span> (UnicodeError, json.JSONDecodeError) <span class="tok-keyword">as</span> exc:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;invalid JSON&quot;</span>) <span class="tok-keyword">from</span> exc
+
+
+<span class="tok-keyword">def</span> encode_message(kind, item):
+    <span class="tok-keyword">if</span> kind == <span class="tok-string">&quot;tx&quot;</span>:
+        body = transfer_obj(item)
+    <span class="tok-keyword">elif</span> kind == <span class="tok-string">&quot;block&quot;</span>:
+        body = block_obj(item)
+    <span class="tok-keyword">else</span>:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;unknown message kind&quot;</span>)
+    raw = canonical({<span class="tok-string">&quot;kind&quot;</span>: kind, <span class="tok-string">&quot;item&quot;</span>: body})
+    <span class="tok-keyword">if</span> len(raw) &gt; MAX_WIRE_BYTES:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;message too large&quot;</span>)
+    <span class="tok-keyword">return</span> raw
+
+
+<span class="tok-keyword">def</span> decode_message(raw):
+    obj = _exact(decode_json(raw), (<span class="tok-string">&quot;kind&quot;</span>, <span class="tok-string">&quot;item&quot;</span>))
+    <span class="tok-keyword">if</span> obj[<span class="tok-string">&quot;kind&quot;</span>] == <span class="tok-string">&quot;tx&quot;</span>:
+        <span class="tok-keyword">return</span> <span class="tok-string">&quot;tx&quot;</span>, transfer_from_obj(obj[<span class="tok-string">&quot;item&quot;</span>])
+    <span class="tok-keyword">if</span> obj[<span class="tok-string">&quot;kind&quot;</span>] == <span class="tok-string">&quot;block&quot;</span>:
+        <span class="tok-keyword">return</span> <span class="tok-string">&quot;block&quot;</span>, block_from_obj(obj[<span class="tok-string">&quot;item&quot;</span>])
+    <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;unknown message kind&quot;</span>)
+
+
+<span class="tok-keyword">class</span> Node:
+    <span class="tok-keyword">def</span> __init__(self, name):
+        <span class="tok-keyword">if</span> type(name) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> str <span class="tok-keyword">or</span> <span class="tok-keyword">not</span> name:
+            <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;node name required&quot;</span>)
+        self.name = name
+        self.chain = Chain()
+        self.known = {GENESIS.hash(): GENESIS}
+        self.orphans = {}
+        self.mempool = {}  <span class="tok-comment"># Insertion order is an explicit local mining policy.</span>
+
+    <span class="tok-keyword">def</span> receive_tx(self, tx):
+        check_transfer_shape(tx)
+        txid = tx.txid()
+        <span class="tok-keyword">if</span> txid <span class="tok-keyword">in</span> self.mempool <span class="tok-keyword">or</span> any(
+                txid == prior.txid() <span class="tok-keyword">for</span> b <span class="tok-keyword">in</span> self.chain.blocks <span class="tok-keyword">for</span> prior <span class="tok-keyword">in</span> b.transfers):
+            <span class="tok-keyword">return</span> <span class="tok-keyword">False</span>
+        <span class="tok-keyword">if</span> any(prior.public == tx.public <span class="tok-keyword">and</span> prior.nonce == tx.nonce
+               <span class="tok-keyword">for</span> prior <span class="tok-keyword">in</span> self.mempool.values()):
+            <span class="tok-keyword">return</span> <span class="tok-keyword">False</span>  <span class="tok-comment"># No replacement policy in this model.</span>
+        balances, nonces = dict(self.chain.balances), dict(self.chain.nonces)
+        apply_transfer(balances, nonces, tx)
+        self.mempool[txid] = tx
+        <span class="tok-keyword">return</span> <span class="tok-keyword">True</span>
+
+    <span class="tok-keyword">def</span> _path_to(self, block_hash):
+        result = []
+        <span class="tok-keyword">while</span> block_hash != GENESIS.hash():
+            block = self.known[block_hash]
+            result.append(block)
+            block_hash = block.previous
+        <span class="tok-keyword">return</span> [GENESIS, *reversed(result)]
+
+    <span class="tok-keyword">def</span> _activate(self, candidate):
+        old_blocks = self.chain.blocks[<span class="tok-number">1</span>:]
+        old_pending = list(self.mempool.values())
+        self.chain = candidate
+        confirmed = {tx.txid() <span class="tok-keyword">for</span> b <span class="tok-keyword">in</span> candidate.blocks <span class="tok-keyword">for</span> tx <span class="tok-keyword">in</span> b.transfers}
+        self.mempool = {}
+        <span class="tok-comment"># Old-branch payments may become valid again; invalid ones are dropped.</span>
+        <span class="tok-keyword">for</span> tx <span class="tok-keyword">in</span> [*old_pending, *(tx <span class="tok-keyword">for</span> b <span class="tok-keyword">in</span> old_blocks <span class="tok-keyword">for</span> tx <span class="tok-keyword">in</span> b.transfers)]:
+            <span class="tok-keyword">if</span> tx.txid() <span class="tok-keyword">not</span> <span class="tok-keyword">in</span> confirmed:
+                <span class="tok-keyword">try</span>:
+                    self.receive_tx(tx)
+                <span class="tok-keyword">except</span> ValueError:
+                    <span class="tok-keyword">pass</span>
+
+    <span class="tok-keyword">def</span> receive_block(self, block):
+        <span class="tok-keyword">if</span> <span class="tok-keyword">not</span> isinstance(block, Block):
+            <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;block required&quot;</span>)
+        <span class="tok-comment"># Structure is checked before hash() calls transaction methods.</span>
+        <span class="tok-keyword">if</span> type(block.transfers) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> tuple:
+            <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;invalid block body&quot;</span>)
+        <span class="tok-keyword">for</span> tx <span class="tok-keyword">in</span> block.transfers:
+            check_transfer_shape(tx)
+        block_hash = block.hash()
+        <span class="tok-keyword">if</span> block_hash <span class="tok-keyword">in</span> self.known:
+            <span class="tok-keyword">return</span> []
+        <span class="tok-keyword">if</span> block.previous <span class="tok-keyword">not</span> <span class="tok-keyword">in</span> self.known:
+            <span class="tok-keyword">if</span> len(self.orphans) &gt;= MAX_ORPHANS:
+                <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;orphan limit&quot;</span>)
+            self.orphans[block_hash] = block
+            <span class="tok-keyword">return</span> []
+        candidate = Chain.replay([*self._path_to(block.previous), block])
+        self.known[block_hash] = block
+        <span class="tok-keyword">if</span> len(candidate.blocks) &gt; len(self.chain.blocks):
+            <span class="tok-comment"># Fixed work target makes every accepted non-genesis block equal work.</span>
+            self._activate(candidate)
+        accepted = [block]
+        <span class="tok-keyword">for</span> key, orphan <span class="tok-keyword">in</span> list(self.orphans.items()):
+            <span class="tok-keyword">if</span> orphan.previous == block_hash:
+                <span class="tok-keyword">del</span> self.orphans[key]
+                <span class="tok-keyword">try</span>:
+                    accepted.extend(self.receive_block(orphan))
+                <span class="tok-keyword">except</span> ValueError:
+                    <span class="tok-keyword">pass</span>  <span class="tok-comment"># Child invalid under a now-known parent.</span>
+        <span class="tok-keyword">return</span> accepted
+
+    <span class="tok-keyword">def</span> mine(self, wallet):
+        <span class="tok-keyword">if</span> <span class="tok-keyword">not</span> isinstance(wallet, Wallet):
+            <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;wallet required&quot;</span>)
+        block = self.chain.make_block(wallet, tuple(self.mempool.values()))
+        self.receive_block(block)
+        <span class="tok-keyword">return</span> block
+
+    <span class="tok-keyword">def</span> save(self, path):
+        <span class="tok-string">&quot;&quot;&quot;Snapshot the active path; no side-branch index or mempool persistence.&quot;&quot;&quot;</span>
+        path = Path(path)
+        raw = canonical({<span class="tok-string">&quot;version&quot;</span>: <span class="tok-number">1</span>, <span class="tok-string">&quot;name&quot;</span>: self.name,
+                         <span class="tok-string">&quot;blocks&quot;</span>: [block_obj(b) <span class="tok-keyword">for</span> b <span class="tok-keyword">in</span> self.chain.blocks]})
+        <span class="tok-keyword">with</span> tempfile.NamedTemporaryFile(dir=path.parent, delete=<span class="tok-keyword">False</span>) <span class="tok-keyword">as</span> handle:
+            temporary = Path(handle.name)
+            <span class="tok-keyword">try</span>:
+                handle.write(raw)
+                handle.flush()
+                os.fsync(handle.fileno())
+            <span class="tok-keyword">except</span> BaseException:
+                temporary.unlink(missing_ok=<span class="tok-keyword">True</span>)
+                <span class="tok-keyword">raise</span>
+        os.replace(temporary, path)
+
+    @classmethod
+    <span class="tok-keyword">def</span> load(cls, path):
+        raw = Path(path).read_bytes()
+        obj = _exact(decode_json(raw), (<span class="tok-string">&quot;version&quot;</span>, <span class="tok-string">&quot;name&quot;</span>, <span class="tok-string">&quot;blocks&quot;</span>))
+        <span class="tok-keyword">if</span> type(obj[<span class="tok-string">&quot;version&quot;</span>]) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> int <span class="tok-keyword">or</span> obj[<span class="tok-string">&quot;version&quot;</span>] != <span class="tok-number">1</span> <span class="tok-keyword">or</span> type(obj[<span class="tok-string">&quot;blocks&quot;</span>]) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> list:
+            <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;unsupported snapshot&quot;</span>)
+        blocks = [block_from_obj(b) <span class="tok-keyword">for</span> b <span class="tok-keyword">in</span> obj[<span class="tok-string">&quot;blocks&quot;</span>]]
+        chain = Chain.replay(blocks)
+        node = cls(obj[<span class="tok-string">&quot;name&quot;</span>])
+        node.chain = chain
+        node.known = {b.hash(): b <span class="tok-keyword">for</span> b <span class="tok-keyword">in</span> chain.blocks}
+        <span class="tok-keyword">return</span> node
+
+
+<span class="tok-keyword">class</span> Network:
+    <span class="tok-keyword">def</span> __init__(self, nodes):
+        self.nodes = {n.name: n <span class="tok-keyword">for</span> n <span class="tok-keyword">in</span> nodes}
+        <span class="tok-keyword">if</span> len(self.nodes) != len(nodes):
+            <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;duplicate node name&quot;</span>)
+        self.peers = {name: set() <span class="tok-keyword">for</span> name <span class="tok-keyword">in</span> self.nodes}
+        self.queue = deque()  <span class="tok-comment"># (sender, recipient, raw bytes)</span>
+        self.rejected = <span class="tok-number">0</span>
+
+    <span class="tok-keyword">def</span> connect(self, a, b):
+        <span class="tok-keyword">if</span> a == b <span class="tok-keyword">or</span> a <span class="tok-keyword">not</span> <span class="tok-keyword">in</span> self.nodes <span class="tok-keyword">or</span> b <span class="tok-keyword">not</span> <span class="tok-keyword">in</span> self.nodes:
+            <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;invalid peer pair&quot;</span>)
+        self.peers[a].add(b)
+        self.peers[b].add(a)
+
+    <span class="tok-keyword">def</span> disconnect(self, a, b):
+        self.peers[a].discard(b)
+        self.peers[b].discard(a)
+
+    <span class="tok-keyword">def</span> broadcast(self, origin, raw, exclude=<span class="tok-keyword">None</span>):
+        <span class="tok-keyword">for</span> peer <span class="tok-keyword">in</span> sorted(self.peers[origin]):
+            <span class="tok-keyword">if</span> peer != exclude:
+                self.queue.append((origin, peer, raw))
+
+    <span class="tok-keyword">def</span> submit(self, origin, tx):
+        <span class="tok-keyword">if</span> self.nodes[origin].receive_tx(tx):
+            self.broadcast(origin, encode_message(<span class="tok-string">&quot;tx&quot;</span>, tx))
+
+    <span class="tok-keyword">def</span> mine(self, origin, wallet):
+        block = self.nodes[origin].mine(wallet)
+        self.broadcast(origin, encode_message(<span class="tok-string">&quot;block&quot;</span>, block))
+        <span class="tok-keyword">return</span> block
+
+    <span class="tok-keyword">def</span> step(self):
+        <span class="tok-keyword">if</span> <span class="tok-keyword">not</span> self.queue:
+            <span class="tok-keyword">return</span> <span class="tok-keyword">False</span>
+        sender, recipient, raw = self.queue.popleft()
+        <span class="tok-keyword">if</span> recipient <span class="tok-keyword">not</span> <span class="tok-keyword">in</span> self.peers.get(sender, ()):
+            <span class="tok-keyword">return</span> <span class="tok-keyword">True</span>  <span class="tok-comment"># A partition dropped the message.</span>
+        <span class="tok-keyword">try</span>:
+            kind, item = decode_message(raw)
+            node = self.nodes[recipient]
+            <span class="tok-keyword">if</span> kind == <span class="tok-string">&quot;tx&quot;</span>:
+                <span class="tok-keyword">if</span> node.receive_tx(item):
+                    self.broadcast(recipient, raw, exclude=sender)
+            <span class="tok-keyword">else</span>:
+                <span class="tok-keyword">for</span> block <span class="tok-keyword">in</span> node.receive_block(item):
+                    self.broadcast(recipient, encode_message(<span class="tok-string">&quot;block&quot;</span>, block), exclude=sender)
+        <span class="tok-keyword">except</span> (ValueError, TypeError, KeyError):
+            self.rejected += <span class="tok-number">1</span>
+        <span class="tok-keyword">return</span> <span class="tok-keyword">True</span>
+
+    <span class="tok-keyword">def</span> drain(self, limit=<span class="tok-number">10_000</span>):
+        <span class="tok-keyword">if</span> type(limit) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> int <span class="tok-keyword">or</span> limit &lt; <span class="tok-number">0</span>:
+            <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;invalid delivery limit&quot;</span>)
+        count = <span class="tok-number">0</span>
+        <span class="tok-keyword">while</span> self.queue <span class="tok-keyword">and</span> count &lt; limit:
+            self.step()
+            count += <span class="tok-number">1</span>
+        <span class="tok-keyword">return</span> count
+
+    <span class="tok-keyword">def</span> sync(self, sender, recipient):
+        <span class="tok-keyword">if</span> recipient <span class="tok-keyword">not</span> <span class="tok-keyword">in</span> self.peers[sender]:
+            <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;peers are not connected&quot;</span>)
+        <span class="tok-keyword">for</span> block <span class="tok-keyword">in</span> sorted(self.nodes[sender].known.values(), key=<span class="tok-keyword">lambda</span> b: b.height):
+            <span class="tok-keyword">if</span> block != GENESIS:
+                self.queue.append((sender, recipient, encode_message(<span class="tok-string">&quot;block&quot;</span>, block)))
+
+
+<span class="tok-keyword">if</span> __name__ == <span class="tok-string">&quot;__main__&quot;</span>:
+    alice, bob = Wallet(<span class="tok-number">3</span>), Wallet(<span class="tok-number">5</span>)  <span class="tok-comment"># Public teaching scalars only.</span>
+    a, b = Node(<span class="tok-string">&quot;A&quot;</span>), Node(<span class="tok-string">&quot;B&quot;</span>)
+    network = Network([a, b])
+    network.connect(<span class="tok-string">&quot;A&quot;</span>, <span class="tok-string">&quot;B&quot;</span>)
+    network.mine(<span class="tok-string">&quot;A&quot;</span>, alice)
+    network.drain()
+    network.submit(<span class="tok-string">&quot;A&quot;</span>, alice.transfer(bob.address, <span class="tok-number">12</span>, <span class="tok-number">0</span>))
+    network.drain()
+    network.mine(<span class="tok-string">&quot;B&quot;</span>, bob)
+    network.drain()
+    print(<span class="tok-string">&quot;tips equal:&quot;</span>, a.chain.tip.hash() == b.chain.tip.hash())
+    print(<span class="tok-string">&quot;balances:&quot;</span>, a.chain.balances[alice.address], a.chain.balances[bob.address])
+</code></pre></figure><p class="code-caption">דוגמה 60.1. קוד מקורי לספר · מקור: <bdi dir="ltr">examples/python/toy_network.py</bdi></p>
+<p>הדוגמה בסוף הקובץ יוצרת A ו־B, כורה בלוק ל־Alice, שולחת עסקה של 12 יחידות וכורה בלוק ל־Bob. אחרי ריקון התור שני הראשים שווים, ויתרותיהם 38 ו־62. זה בודק תרחיש אחד בלבד. בדיקות נפרדות מזריקות הודעות כפולות, בלוקים עם הורה חסר, ענפים מתחרים וקובץ snapshot פגום. <a href="#ch60-tests">ניסויי כשל להלן</a></p></section><section id="ch60-storage" data-terms=""><h2>60.13 Snapshot, טעינה מחדש וגבול העמידות</h2>
+<p><code>Node.save</code> שומרת את מסלול הבלוקים הפעיל, מספר גרסת פורמט ושם הצומת בקובץ זמני באותה תיקייה. היא מרוקנת את כתיבת Python, מבקשת <code>fsync</code> לקובץ ומחליפה את שם הקובץ באמצעות <code>os.replace</code>. <code>Node.load</code> קוראת את הבתים, בודקת סכימה וגרסה, ואז מריצה <code>Chain.replay</code> כדי לחשב יתרות מחדש. קובץ שמצהיר על יתרות שאינן נגזרות מן הבלוקים לא יכול להשפיע, כי הוא כלל אינו מכיל יתרות. <a class="ref" href="#ch60-ref-python-os-312" aria-label="מקור 5">[5]</a></p>
+<p>זו אינה מסד נתונים עמיד מלא. לא נשמרים ענפי צד, יתומים, mempool, גרף עמיתים או תור הודעות. <code>decode_json</code> מגבילה גם קובץ snapshot ל־64,000 בתים, ולכן לא ניתן לשמור איתה שרשרת גדולה. אין כאן <code>fsync</code> לתיקייה, יומן כתיבה, checksum חיצוני, הגנה מפני שני כותבים או הסבה בין גרסאות. אחרי טעינה יש לחבר עמיתים מחדש ולסנכרן היסטוריה חסרה. <a href="05-data-structures.html#ch05-logs">אחסון ועמידות בפרק 5</a></p></section><section id="ch60-sync" data-terms=""><h2>60.14 סנכרון אחרי חיבור מחדש</h2>
+<p><code>Network.sync(sender,recipient)</code> מכניסה לתור את הבלוקים שהשולח מכיר, בסדר גובה, כאשר הצדדים מחוברים. המקבל עדיין בודק כל בלוק בעצמו. סדר הגובה גורם לאב להישלח לפני ילדו בסנכרון רגיל; בהודעות אחרות, למשל עקב השהיה או שינוי סדר מסירה, ילד יכול להגיע ראשון ומנגנון היתומים יחזיקו זמנית. הסנכרון אינו שולח רק פערים, אינו מבקש טווחים לפי מזהה, ואינו בודק איזו עבודה מצטברת מציע העמית לפני הורדה. זו פשטות לימודית עם עלות שידור וביצועים ניכרת. <a href="23-bitcoin-network.html#ch23-ibd">הורדת היסטוריה ברשת Bitcoin</a></p>
+<p>לאחר שחזור snapshot, ענפים שלא היו פעילים בעת השמירה אבדו. עמית שמכיר אותם יכול להחזירם באמצעות <code>sync</code>, אבל אם אין עמית כזה, המידע אינו ניתן לשחזור מקומית. זו דוגמה לכך ש־"שמירת השרשרת" אינו מושג בינארי: יש להחליט אם צריך לשמר היסטוריה פעילה, אינדקס ענפים, מצב UTXO, mempool ומידע עמיתים, ולכל רכיב מדיניות שונה.</p></section><section id="ch60-tests" data-terms=""><h2>60.15 ניסויי כשל שאפשר להריץ</h2>
+<p>התחילו ברשת A–B–C. שדרו עסקה מ־A והפעילו <code>step()</code> פעם אחת בלבד: בדקו מי כבר קיבל אותה ומי עדיין ממתין. אחר כך רוקנו את התור ובדקו שכל צומת קיבל אותה פעם אחת. נתקו את B–C לפני המסירה וחזרו על הניסוי; היעדר עסקה ב־C הוא תוצאה צפויה של הניתוק, ולא כשל של חתימה. לאחר חיבור מחדש, אין בפרוטוקול שלנו סנכרון mempool, ולכן העסקה לא תופיע מעצמה ב־C. <a href="#ch60-gossip">הפצה מקומית</a></p>
+<p>צרו שני בלוקים חלופיים בגובה זהה; מסרו קודם את הילד ורק אחר כך את האב; שנו בית אחד בעסקה חתומה; קטעו קובץ snapshot ושחזרו אותו; שלחו יותר מ־100 יתומים; וקבעו ל־<code>drain</code> גבול מסירות קטן. לכל ניסוי רשמו: מה קיבל כל צומת, איזו הודעה נדחתה, מהו ראש הענף הפעיל ומהו מצב ה־mempool. הבדיקות בקובץ <bdi dir="ltr">tests/test_toy_network.py</bdi> מממשות תרחישים מרכזיים, אך הן אינן בדיקת עומס או אבטחת רשת פתוחה.</p></section><section id="ch60-figure" data-terms=""><h2>60.16 תרשים: התפצלות והתכנסות מותנית</h2>
+<figure class="dg"><div class="dgb"><div class="tree "><div class="rw"><div class="k3"><b>Genesis</b></div></div><div class="ar"><i></i><i></i></div><div class="rw"><div class="k1"><b>בלוק 1A</b></div><div class="k1"><b>בלוק 1B</b><span>נשאר בלוק צדדי תקף</span></div></div><div class="ar"><i></i><i class=no></i></div><div class="rw"><div class="k2"><b>בלוק 2A</b><span>עכשיו ענף A ארוך יותר</span></div><div></div></div></div></div><figcaption>תרשים 60.1. שני ענפים יכולים להיות תקפים; מעבר לענף A מותנה בהגעה של 2A ובכלל הבחירה של המודל.</figcaption></figure></section><section id="ch60-real" data-terms=""><h2>60.17 המרחק מצומת Bitcoin אמיתי</h2>
+<p>Bitcoin Core אינו מריץ את רשת הצעצוע הזאת. הוא משתמש בפרוטוקול הודעות בינארי, בהורדת כותרות ובלוקים, באימות UTXO ו־Script, במדיניות mempool עשירה, בבחירה לפי עבודה מצטברת, באחסון מותאם להיסטוריה ארוכה ובמנגנוני הגנה מפני עמיתים זדוניים. הקוד שלנו משתמש בחשבונות, JSON, יעד PoW קבוע וכלל אורך. לכן אין להשוות את מהירותו, רמת האבטחה שלו או התנהגות ה־reorg שלו ישירות לרשת Bitcoin. <a class="ref" href="#ch60-ref-bitcoin-core-validation" aria-label="מקור 1">[1]</a> <a href="29-bitcoin-lab.html">קריאת Bitcoin Core בפרק 29</a></p>
+<p>מה כן למדנו? הודעה ובלוק הם דברים שונים; צומת אינו חייב לסמוך על עמית כדי לאמת; תקפות בלוק תלויה בהיסטוריית אבותיו; mempool משתנה בין צמתים; ו־reorg מחייב חישוב מצב מחדש. אלה עקרונות הנדסיים שנשארים רלוונטיים גם כאשר מחליפים כל פרט ייצוגי במימוש ייצור.</p></section><section id="ch60-exercises" data-terms=""><h2>60.18 שאלות להמשך</h2>
+<ol><li>מדוע אי אפשר לאמת בלוק צדדי מול יתרת הענף הפעיל? תנו דוגמה מספרית.</li><li>מה ההבדל בין הודעה שלא נמסרה לבין בלוק שנמסר ונדחה?</li><li>מדוע השוואת גובה מספיקה במודל הקבוע אך לא כאשר היעד משתנה בין בלוקים?</li><li>איזה מידע יאבד לאחר <code>save</code> ו־<code>load</code>, ואיזה מידע נבנה מחדש?</li><li>תכננו ניסוי שבו שתי עסקאות חתומות סותרות מגיעות לצמתים בסדר שונה. איזו תוצאה מוגדרת בכל צומת ואיזו תלויה בסדר המסירה?</li></ol>
+<p>בפרק הבא נעביר את הדגש ממודל קצר וקריא לתכנון הנדסי מוקפד יותר ב־Rust: טיפוסים, גבולות קלט, אחסון, שגיאות ובדיקות. שום מעבר שפה אינו מחליף הגדרה מדויקת של כללי הפרוטוקול. <a href="61-build-rust.html">מעבר למימוש הנדסי</a></p></section><section id="ch60-add1" data-terms=""><h2>60.19 ניסוי: כמה הודעות צריך כדי להפיץ בלוק</h2>
+<p>הרצנו את הרשת של הפרק עם שישה צמתים. צומת אחד כורה בלוק, וסופרים כמה הודעות נמסרו עד שכולם מסכימים. החיבור ביניהם השתנה:</p>
+<div class="scroll" tabindex="0"><table><thead><tr><th scope="col">מבנה הרשת</th><th scope="col">חיבורים</th><th scope="col">הודעות</th></tr></thead><tbody><tr><td>שורה</td><td>5</td><td>5</td></tr><tr><td>טבעת</td><td>6</td><td>7</td></tr><tr><td>כולם עם כולם</td><td>15</td><td>25</td></tr></tbody></table></div>
+<p>חמש הודעות הן המינימום, כי צריך להגיע לחמישה צמתים. כל השאר הן כפילויות: צומת שכבר קיבל את הבלוק מקבל אותו שוב וזורק אותו.</p>
+<p>אם כך, למה לא להשתמש תמיד בשורה? כי ניתוק אחד באמצע חותך אותה לשניים. בטבעת צריך שני ניתוקים, וברשת המלאה חמישה כדי לבודד צומת אחד. הכפילויות הן המחיר של העמידות.</p>
+<p>ברשת גדולה בוחרים באמצע. אם כל צומת מדבר עם 8 אחרים, הבלוק מגיע אחרי שתי קפיצות ל־64 צמתים ואחרי חמש ליותר מ־10,000. לכן גם ברשת גדולה מספיקות מעט קפיצות. כדי לחסוך בכפילויות שולחים קודם רק את ה־hash, ומי שאין לו את הבלוק מבקש אותו.</p></section><section id="ch60-add2" data-terms=""><h2>60.20 ניסוי: התשלום שנעלם אחרי פיצול</h2>
+<p>ארבעה צמתים מחוברים בשורה: A, B, C, D. Alice כורה בלוק ויש לה 50. אחר כך הקשר בין B ל־C מתנתק, ושני הצדדים ממשיכים לעבוד.</p>
+<div class="scroll" tabindex="0"><table><thead><tr><th scope="col"></th><th scope="col">צד א: A ו־B</th><th scope="col">צד ב: C ו־D</th></tr></thead><tbody><tr><td>Alice שולחת</td><td>30 ל־Bob</td><td>40 ל־Carol</td></tr><tr><td>בלוקים שנכרו</td><td>אחד, על ידי Bob</td><td>שניים, על ידי Carol</td></tr><tr><td>גובה</td><td>2</td><td>3</td></tr><tr><td>יתרת Alice</td><td>20</td><td>10</td></tr><tr><td>יתרת Bob</td><td>80</td><td>0</td></tr><tr><td>יתרת Carol</td><td>0</td><td>140</td></tr></tbody></table></div>
+<p>בכל צד הכול תקין: החתימה של Alice טובה ויש לה מספיק. שתי העסקאות משתמשות באותו nonce ובאותו כסף, אבל אף צד לא יודע על השני.</p>
+<p>עכשיו מחברים מחדש ומסנכרנים. אחרי 8 הודעות כל הצמתים בגובה 3, עם הענף של צד ב. ל־Alice יש 10, ל־Carol 140 ול־Bob לא נשאר כלום. הוא איבד גם את 30 היחידות שקיבל וגם את 50 היחידות של הכרייה.</p>
+<p>הפרט המעניין הוא ה־mempool של A ו־B: הוא ריק. כשהענף הוחלף, הצומת ניסה להחזיר את התשלום ל־Bob לתור ההמתנה. הוא נכשל, כי ה־nonce של Alice כבר נוצל ויש לה רק 10. התשלום לא מחכה, הוא פשוט לא יקרה.</p>
+<p>אם Bob מסר סחורה אחרי אישור אחד, הוא הפסיד אותה. אם היה מחכה עד שהרשת תתאחד, היה רואה את התשלום נעלם לפני שמסר. זו ההוצאה הכפולה מפרק 22, והפעם עם מספרים שיצאו מהקוד.</p></section><section id="ch60-sources" data-terms=""><h2>מקורות והעמקה</h2><p>סקירת המקורות לפרק תועדה ב־29.10.2026; תאריך בדיקה מאוחר יותר מופיע ליד מקור שנוסף לאחר מכן. ההפניות תומכות בטענות הסמוכות להן; קטעי קוד חיצוניים מסומנים ומיוחסים בנפרד. יתר הדוגמאות, התרשימים והתרגילים מקוריים. אין בפרק נתוני שוק חיים.</p><ol><li id="ch60-ref-bitcoin-core-validation"><a dir="auto" href="https://github.com/bitcoin/bitcoin/blob/master/src/validation.cpp" rel="noreferrer">src/validation.cpp</a><span class="source-note">Bitcoin Core contributors · rolling master; accessed 2026-10-29 · נבדק: 2026-10-29</span><span class="source-note">קוד מקור ראשוני להקשר של אימות ושרשרת פעילה; הפניה לענף מתעדכן ולא לגרסה נעולה.</span></li><li id="ch60-ref-bitcoin-whitepaper"><a dir="auto" href="https://bitcoin.org/bitcoin.pdf" rel="noreferrer">Bitcoin: A Peer-to-Peer Electronic Cash System</a><span class="source-note">Satoshi Nakamoto · 2008 · נבדק: 2026-10-18</span><span class="source-note">בפרק 3: התקציר וסעיפים 1–2, בעיית ההוצאה הכפולה ומגבלות חתימות בלבד. המאמר אינו משמש מפרט עדכני של Bitcoin Core.</span></li><li id="ch60-ref-demers-epidemic"><a dir="auto" href="https://www.cs.cornell.edu/courses/cs6452/2012sp/papers/demers-epidemic.pdf" rel="noreferrer">Epidemic Algorithms for Replicated Database Maintenance</a><span class="source-note">Alan Demers et al. · 1987 · נבדק: 2026-10-18</span><span class="source-note">מבוא וסעיפי Anti-entropy. דוגמת הגרף והסבבים מקורית; לא הוצגו תוצאות הסתברותיות מן המאמר כהבטחה לרשת קריפטו.</span></li><li id="ch60-ref-python-json-312"><a dir="auto" href="https://docs.python.org/3.12/library/json.html" rel="noreferrer">json — JSON encoder and decoder, Python 3.12 documentation</a><span class="source-note">Python Software Foundation · Python 3.12 · נבדק: 2026-10-29</span><span class="source-note">sort_keys, separators, object_pairs_hook ומגבלות בפענוח קלט לא אמין.</span></li><li id="ch60-ref-python-os-312"><a dir="auto" href="https://docs.python.org/3.12/library/os.html#os.replace" rel="noreferrer">os — Miscellaneous operating system interfaces, Python 3.12 documentation</a><span class="source-note">Python Software Foundation · Python 3.12 · נבדק: 2026-10-29</span><span class="source-note">os.replace; אינו לבדו הבטחה לעמידות מלאה בפני קריסה.</span></li></ol></section></div><aside class="rail"><details open><summary>בפרק הזה</summary><ol><li><a href="#ch60-goal">60.1 מה משתנה כשמוסיפים צומת שני?</a></li><li><a href="#ch60-wire">60.2 הודעה היא בתים, לא אובייקט Python משותף</a></li><li><a href="#ch60-peers">60.3 גרף עמיתים ותור מסירה</a></li><li><a href="#ch60-gossip">60.4 Gossip, כפילויות והפסקת הצפה</a></li><li><a href="#ch60-mempool">60.5 Mempool הוא מדיניות מקומית, לא ספר חשבונות משותף</a></li><li><a href="#ch60-branches">60.6 בלוק צדדי אינו בהכרח בלוק פסול</a></li><li><a href="#ch60-orphans">60.7 בלוק שהורהו טרם הגיע</a></li><li><a href="#ch60-choice">60.8 כלל בחירת ענף והנחת העבודה השווה</a></li><li><a href="#ch60-partition">60.9 ניסוי ניתוק: שתי היסטוריות תקפות</a></li><li><a href="#ch60-reorg">60.10 Reorg הוא החלפת מצב, לא שינוי של העבר עצמו</a></li><li><a href="#ch60-double">60.11 הוצאה כפולה בפרק הזה</a></li><li><a href="#ch60-code">60.12 קוד המקור של הרשת הלימודית</a></li><li><a href="#ch60-storage">60.13 Snapshot, טעינה מחדש וגבול העמידות</a></li><li><a href="#ch60-sync">60.14 סנכרון אחרי חיבור מחדש</a></li><li><a href="#ch60-tests">60.15 ניסויי כשל שאפשר להריץ</a></li><li><a href="#ch60-figure">60.16 תרשים: התפצלות והתכנסות מותנית</a></li><li><a href="#ch60-real">60.17 המרחק מצומת Bitcoin אמיתי</a></li><li><a href="#ch60-exercises">60.18 שאלות להמשך</a></li><li><a href="#ch60-add1">60.19 ניסוי: כמה הודעות צריך כדי להפיץ בלוק</a></li><li><a href="#ch60-add2">60.20 ניסוי: התשלום שנעלם אחרי פיצול</a></li><li><a href="#ch60-sources">מקורות והעמקה</a></li></ol></details><div class="notes live"></div></aside></div><footer class="cfoot"><button class="done" data-complete="60" aria-pressed="false">לסמן שקראתי</button><a class="next" href="61-build-rust.html"><small>הפרק הבא</small>מעבר למימוש הנדסי ב־Rust</a><a class="prev" href="59-build-python.html">הפרק הקודם: מימוש לימודי ב־Python</a></footer></article><script type="application/json" id="terms">{"orphan-block": {"h": "בלוק עם הורה חסר", "e": "Orphan Block", "d": "בלוק שהגיע לצומת לפני הבלוק שאליו הוא מפנה; תקפותו המלאה נבדקת לאחר הגעת ההורה."}, "fork-choice": {"h": "בחירת ענף", "e": "Fork Choice", "d": "כלל לבחירה בין היסטוריות מתחרות; ב־Bitcoin בוחנים עבודה מצטברת של נתיבים תקפים."}}</script></main>
+<dialog id="menu" aria-label="כל הפרקים"></dialog>
+<dialog id="search" aria-label="חיפוש"><form method="dialog"><label class="sr" for="q">חיפוש בספר</label><input id="q" type="search" placeholder="מושג, ביטוי או שם" autocomplete="off"><button>סגירה</button></form><div class="hits" aria-live="polite"></div></dialog>
+<div class="toast" role="status"></div><div class="pop" hidden></div><script src="../assets/chapters.js" defer></script><script src="../assets/app.js" defer></script></body></html>

@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl" data-root="../"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>בלוקים ו־Proof of Work | הנדסת מערכות קריפטו</title><meta name="description" content="מעסקאות לבלוק: התחייבויות Merkle, חיפוש כותרת, התאמת יעד והנפקה שנאכפת בבדיקות של כל צומת."><meta property="og:title" content="בלוקים ו־Proof of Work | הנדסת מערכות קריפטו"><meta property="og:description" content="מעסקאות לבלוק: התחייבויות Merkle, חיפוש כותרת, התאמת יעד והנפקה שנאכפת בבדיקות של כל צומת."><meta name="theme-color" content="#1a1846"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%231a1846' d='M0 0h32v32H0z'/%3E%3Cpath fill='%238f9bff' d='M5 5h6v6H5zM21 5h6v6h-6zM13 13h6v6h-6zM5 21h6v6H5z'/%3E%3Cpath fill='%23ffd23f' d='M13 5h6v6h-6zM21 21h6v6h-6z'/%3E%3C/svg%3E"><link rel="stylesheet" href="../assets/style.css">
+<script>try{if(localStorage.getItem('ce:sheet')==='dark')document.documentElement.dataset.sheet='dark'}catch(e){}</script></head>
+<body data-view="chapter"><a class="skip" href="#main">דילוג לתוכן</a>
+<header class="top"><a class="brand" href="../index.html">הנדסת מערכות קריפטו</a><span class="now"></span><nav><a href="../glossary.html">מילון</a><button data-open="menu">כל הפרקים</button><button data-open="search" aria-keyshortcuts="Control+K Meta+K">חיפוש</button></nav><div class="progress"></div></header>
+<main id="main"><article id="chapter" data-chapter="21"><header class="chead"><p class="part">פרק 21, Bitcoin ברמת הפרוטוקול</p><h1>בלוקים ו־Proof of Work</h1><p class="lead">מעסקאות לבלוק: התחייבויות Merkle, חיפוש כותרת, התאמת יעד והנפקה שנאכפת בבדיקות של כל צומת.</p>
+<div class="brief"><div><h2>בסיום הפרק תוכלו</h2><ul><li>לפרק כותרת בת 80 בתים ולחשב התחייבויות עסקאות ו־witness.</li><li>לחשב יעד, הסתברות הצלחה, התאמת קושי ועבודה מצטברת.</li><li>להבחין בין PoW תקף לבין מעבר מצב תקף.</li><li>לחשב subsidy ותקרת הנפקה בשלמים ולהסביר את גבולות המדידה.</li></ul></div><div><h2>לפני שמתחילים</h2><p><a href="17-bitcoin-map.html">17. מפת המערכת</a><a href="18-transactions.html">18. עסקאות ו־UTXO</a><a href="19-script.html">19. Script, כתובות ותנאי הוצאה</a><a href="20-bitcoin-signing.html">20. חתימת עסקת Bitcoin</a></p><p class="facts">18 דקות קריאה. טיוטה ערוכה, מהדורה 0.1. סקירת מקורות: 18.10.2026.</p></div></div></header><div class="body"><div class="txt sheet"><section id="ch21-block" data-terms="block"><h2>21.1 בלוק: הצעה מסודרת למעבר מצב</h2>
+<p>עסקאות מבקשות לשנות את מצב UTXO. <a class="term" data-term="block" href="../glossary.html#glossary-block">בלוק</a> מרכז רשימה מסודרת של עסקאות ומקשר אותה לבלוק קודם. כורה מציע רשימה, אך כל צומת שמאמת אותה צריך לבדוק שהמעבר ממצב קודם למצב חדש מותר. הוכחת העבודה מוסיפה עלות ליצירת הצעה מתחרה; היא אינה הופכת עסקה פסולה לתקפה.</p>
+<p>הסדר חשוב. אם עסקה ב׳ מוציאה פלט שנוצר בעסקה א׳ באותו בלוק, א׳ צריכה להופיע קודם. אם שתי עסקאות מבקשות לצרוך אותו UTXO, אי אפשר לקבל את שתיהן רק מפני שהכורה מצא גיבוב נמוך. זוהי הרחבה של מעבדת שינוי המצב בפרק 17: כעת מאמתים סדרה של מעברים בתוך מסגרת בלוק.</p>
+<p>בייצוג הרשת, בלוק כולל כותרת בת 80 בתים, מספר עסקאות בקידוד CompactSize, ולאחריו העסקאות. אין מסגרת אורך כללית נפרדת סביב כל עסקה; המפענח יודע להתקדם לפי שדותיה. בקובצי אחסון מקומיים ובמסגור הודעות רשת יכולים להופיע בתים נוספים. כאשר מחשבים גיבוב בלוק, אין לגבב גם אותם. <a class="ref" href="#ch21-ref-core30-block" aria-label="מקור 1">[1]</a></p>
+<p>העסקה הראשונה היא coinbase. היא מטפלת בהקצאת התמורה לכורה ובהתחייבויות מיוחדות. שאר העסקאות אינן רשאיות להמציא קלטים או סכומים. כדאי לחשוב על בלוק כעל &quot;תוכנית מעבר מצב עם מעטפת התחייבות&quot;, ולא כעל קובץ שדי לצרף אליו מספר מקרי.</p>
+</section><section id="ch21-header" data-terms=""><h2>21.2 כותרת הבלוק: בדיוק 80 בתים</h2>
+<p>בפרק Genesis שחזרנו כותרת היסטורית. כעת נבחן את התפקיד של כל רכיב בכותרת כללית. שדות מספריים מסוריאלים little-endian; גיבובים מצורפים בסדר הבתים הפנימי הנדרש, ולא כתווי תצוגה.</p>
+<div class="scroll" tabindex="0"><table><thead><tr><th>היסט</th><th>שדה</th><th>בתים</th><th>תפקיד</th></tr></thead><tbody>
+<tr><td>0</td><td>nVersion</td><td>4</td><td>גרסה וביטים שיכולים להשתתף במנגנוני איתות מוגדרים</td></tr>
+<tr><td>4</td><td>hashPrevBlock</td><td>32</td><td>קישור לכותרת הקודמת</td></tr>
+<tr><td>36</td><td>hashMerkleRoot</td><td>32</td><td>התחייבות לעסקאות לפי txid</td></tr>
+<tr><td>68</td><td>nTime</td><td>4</td><td>חותמת הזמן שהכורה מציע</td></tr>
+<tr><td>72</td><td>nBits</td><td>4</td><td>קידוד קומפקטי של יעד העבודה</td></tr>
+<tr><td>76</td><td>nNonce</td><td>4</td><td>שדה חיפוש שניתן לשינוי</td></tr>
+</tbody></table></div>
+<p>הכורה מחשב H=SHA256(SHA256(header)). הפלט הוא 32 בתים. לצורך השוואת הוכחת העבודה מפרשים אותם כמספר בהתאם למוסכמת Bitcoin; בקוד המעבדה זו קריאה little-endian. ממשקי תצוגה מציגים בדרך כלל את בתי הגיבוב בסדר הפוך. זו הסיבה שגיבוב שמוצג עם אפסים בהתחלה אינו בהכרח מתחיל בבתי אפס במערך שהחזירה sha256.</p>
+<p>הכותרת אינה מכילה את כל העסקאות, את כתובת הכורה או את &quot;גובה הבלוק&quot; כשדה נפרד. חלק מהמידע נובע מהקשר השרשרת, וחלק מתחייב דרך תוכן הבלוק. למשל, גובה מופיע ב־coinbase לפי הכללים הרלוונטיים, ולכן משפיע בעקיפין על שורש Merkle ועל גיבוב הכותרת.</p>
+<p>שינוי בית בכותרת משנה את בעיית החיפוש. כותרת שמפנה להורה אחר היא הצעה אחרת גם אם רשימת העסקאות זהה. אין &quot;העברת עבודה&quot; פשוטה מכותרת אחת לאחרת לאחר שהגיבוב כבר חושב.</p>
+</section><section id="ch21-merkle" data-terms=""><h2>21.3 עץ Merkle של Bitcoin</h2>
+<p>העלים בעץ העסקאות הם גיבובי txid, בסדר העסקאות ובבתי גיבוב גולמיים. מחברים כל זוג בתים סמוכים ומחשבים double-SHA256, חוזרים על הפעולה עד שנשאר גיבוב יחיד, והוא hashMerkleRoot. כאשר מספר הפריטים בשכבה אי־זוגי, משכפלים את האחרון לצורך חישוב הזוג. במקרה של עסקה יחידה השורש הוא ה־txid שלה, בלי גיבוב נוסף של עלה יחיד. <a class="ref" href="#ch21-ref-core30-merkle" aria-label="מקור 2">[2]</a></p>
+<p>ניקח עלים A,B,C, שכל אחד מהם כבר גיבוב בן 32 בתים. השכבה הבאה מכילה D=H(A||B) ו־E=H(C||C), והשורש H(D||E), כאשר H כאן הוא double-SHA256 ו־|| מציין צירוף בתים. אין לגבב את אותיות ה־hex שמציגות A ו־B. שתי מחרוזות תצוגה בנות 64 תווים היו יוצרות קלט בן 128 בתי ASCII במקום 64 בתי גיבוב.</p>
+<p>לשכפול האחרון יש עדינות: הרשימות [A,B,C] ו־[A,B,C,C] יכולות להניב אותו שורש. זו אינה שבירה של SHA256; מבנה העץ יצר אותה סדרת קלטי גיבוב. לכן מימוש אימות צריך לטפל גם במוטציות מבניות, ולא להניח ששורש מתאים לבדו מוכיח שרשימת העסקאות היחידה היא זו שהתכוונו אליה. Core בודק זוגות שווים טבעיים לפני הכפלת עלה סינתטית.</p>
+<p>במעבדה נחזיר גם דגל mutated. עבור [A,B,C] נקבל False, ואילו עבור [A,B,C,C] נקבל True עם אותו שורש. הדגל אינו הוכחה שכל יתר תוכן הבלוק תקף; הוא מדגים הגנה על עמימות מסוימת במבנה. בדיקה זו גם מסבירה מדוע שימוש בספריית Merkle כללית, עם כללי עלים או שכפול שונים, לא בהכרח יתאים ל־Bitcoin.</p>
+<p>הוכחת הכללה דורשת נתיב גיבובים ומיקום העלה. היא מוכיחה קשר לשורש מסוים תחת הנחות הגיבוב, אך אינה מוכיחה לבדה שהעסקה מורשית או שהבלוק שייך לשרשרת שהצומת יקבל. שלוש שכבות ההוכחה — הכללה, תקפות ועבודה מצטברת — צריכות להישאר נפרדות.</p>
+<p>מעבר לשכפול עלה, קיימת חולשה אחרת שנובעת מהיעדר הפרדת תחומים בין גיבוב עסקה לבין גיבוב צומת פנימי: רצף בן 64 בתים עשוי להיראות גם כשני גיבובים בני 32 בתים. זהו הבסיס לעמימות מסוימת בהוכחות Merkle ללקוחות קלים, ולא טענה שכל עסקה בת 64 בתים היא בהכרח מתקפה. BIP54 מציע כללי קונצנזוס שמטפלים גם בחולשה הזאת; סטטוס BIP אינו הוכחה שהופעל ב־Mainnet. <a class="ref" href="#ch21-ref-bip54" aria-label="מקור 10">[10]</a></p>
+</section><section id="ch21-witness-commitment" data-terms=""><h2>21.4 כיצד הבלוק מתחייב גם ל־witness?</h2>
+<p>שורש הכותרת מבוסס על txid, שאינו כולל witness. כדי להתחייב גם לנתוני העדות, SegWit משתמש בעץ נוסף המבוסס על wtxid. לעלה של עסקת coinbase בעץ הזה נקבע ערך של 32 בתי אפס; לשאר העסקאות משתמשים ב־wtxid. הכלל המיוחד מונע תלות מעגלית שבה התחייבות שנמצאת בתוך coinbase הייתה צריכה לכלול את עצמה. <a class="ref" href="#ch21-ref-bip141" aria-label="מקור 3">[3]</a></p>
+<p>מחשבים witness root ומצרפים אליו witness reserved value בן 32 בתים שמופיע ב־witness של קלט coinbase. double-SHA256 של 64 הבתים הוא ערך ההתחייבות. הוא מוכנס לפלט coinbase בעל תחילית Script מתאימה: <code>6a 24 aa21a9ed [32-byte commitment]</code>. כאן 0x6a הוא OP_RETURN, ו־0x24 דוחף 36 בתים: סמן בן ארבעה בתים והתחייבות בת 32 בתים.</p>
+<p>כאשר יש כמה פלטים המתאימים לתבנית ההתחייבות, המפרט בוחר את זה בעל אינדקס הפלט הגבוה ביותר. כאשר יש עסקאות עם witness נדרשת התחייבות תקינה; פרטי האפשרות להשמיט אותה כשאין witness מוגדרים במפרט. אין לחפש רק רצף hex מקרי בכל מקום בבלוק ולהניח שמצאנו את ההתחייבות המחייבת.</p>
+<figure class="dg"><div class="dgb"><ol class="fl "><li class="k1"><div><b>עץ wtxids</b><span>נותן שורש witness</span></div></li><li class="k3"><div><b>פלט ב־coinbase</b><span>מכיל את ההתחייבות</span></div></li><li class="k1"><div><b>txid של coinbase</b><span>עלה בעץ העסקאות</span></div></li><li class="k2"><div><b>Merkle root</b><span>בכותרת הבלוק</span></div></li></ol></div><figcaption>איור 21.1. התחייבות ה־witness מגיעה לכותרת דרך coinbase ועץ העסקאות. הנתונים עצמם עדיין צריכים להיות זמינים לאימות.</figcaption>
+</figure>
+<p>מסלול ההתחייבות הוא אפוא עקיף אך קריפטוגרפי. שינוי witness משנה את שורש ה־witness, ולכן דורש שינוי התחייבות ב־coinbase; שינוי coinbase משנה את txid שלה, את שורש העסקאות ואת כותרת הבלוק. אי אפשר להחליף עדות שרירותית ולשמור את אותה כותרת רק משום שה־txid של העסקה המסוימת לא השתנה.</p>
+</section><section id="ch21-coinbase" data-terms=""><h2>21.5 Coinbase: החריג שמנפיק, והגבול שמאמת</h2>
+<p>עסקת coinbase אינה קשורה לבורסה בשם דומה. היא העסקה הראשונה בבלוק, והקלט המיוחד שלה אינו צורך UTXO רגיל. outpoint שלה מכיל גיבוב אפס ואינדקס 0xffffffff. שדה scriptSig יכול להכיל נתוני כורה, ובכללים הרלוונטיים מתחיל בקידוד גובה הבלוק. BIP34 דורש קידוד גובה כמספר Script מינימלי, לא מחרוזת עשרונית. <a class="ref" href="#ch21-ref-bip34" aria-label="מקור 4">[4]</a></p>
+<p>הכורה בוחר את פלטי התשלום, אך סכומם הכולל מוגבל ל־subsidy בגובה הבלוק ועוד סך העמלות התקפות של העסקאות שבו. אם תקרת ההנפקה היא 312,500,000 satoshis והעמלות 120,000, מותר לשלם לכל היותר 312,620,000. תשלום נמוך יותר אינו מחייב את הפרוטוקול להשלים לכורה את ההפרש בעתיד.</p>
+<p>ה־subsidy הוא כסף חדש; העמלות הן ערך שהועבר מן העסקאות לכורה. חיבור שניהם תחת המילה &quot;תגמול&quot; שימושי לעיתים להכנסות כורה, אך מסתיר את ההבחנה המוניטרית. עמלה אינה מגדילה כשלעצמה את ההיצע. גם הוכחת עבודה מוצלחת אינה מעניקה גישה לפלטים של אחרים בלי לקיים את תנאיהם.</p>
+<p>פלטי coinbase כפופים להבשלה של 100 בלוקים. אם coinbase נכללה בגובה h, הוצאה שלה בבלוק בגובה h+100 יכולה לעמוד בבדיקת ההבשלה, בכפוף לשאר הכללים. זו ספירת הפרש גבהים, לא הבטחה של 1,000 דקות שעון. כללי ההבשלה מסייעים להגביל בעיות של הוצאת תגמול שהבלוק שלו ייעלם בסידור שרשרת מחדש. <a class="ref" href="#ch21-ref-core30-consensus" aria-label="מקור 5">[5]</a></p>
+</section><section id="ch21-target" data-terms=""><h2>21.6 Target: תנאי מספרי פשוט לחיפוש קשה</h2>
+<p>תנאי הוכחת העבודה הוא H≤T, כאשר H הוא מספר הגיבוב של הכותרת ו־T הוא היעד התקף. יש 2²⁵⁶ ערכי גיבוב אפשריים. תחת מודל שבו ניסיונות שונים מתנהגים כדגימות אחידות, מספר הערכים המצליחים הוא T+1: מאפס ועד T, כולל הקצה. לכן הסתברות הצלחה לניסיון היא p=(T+1)/2²⁵⁶.</p>
+<p>היעד אינו מספר אפסים שחייבים לכתוב ידנית לפני הגיבוב. &quot;מספיק אפסים בהתחלה&quot; הוא קירוב חזותי. השוואה מספרית בודקת גם את הביטים שאחרי האפסים. גיבוב יכול להתחיל באותו מספר אפסים כמו גיבוב תקין ועדיין להיות גדול מן היעד.</p>
+<p>נשתמש בעולם צעצוע בן 16 סיביות. אם T=255, יש 256 תוצאות מצליחות מתוך 65,536, ולכן p=1/256. בממוצע נדרשים 256 ניסיונות להצלחה. אם T=127, ההסתברות חצי והתוחלת 512. הקטנת היעד מקשה על החיפוש; הגדלתו מקלה. זהו כיוון שקל להתבלבל בו כאשר מדברים במקביל על &quot;קושי&quot;.</p>
+<p>כל כותרת מועמדת כוללת nBits, אך כורה אינו רשאי להצהיר על יעד קל כרצונו. הצומת בודק גם שהיעד מקודד בצורה שאינה שלילית, אפסית או חורגת מן הגבול, וגם ש־nBits מתאים ליעד הנדרש בהקשר השרשרת. עמידה ביעד שהכותרת עצמה המציאה אינה מספיקה. <a class="ref" href="#ch21-ref-core30-pow" aria-label="מקור 6">[6]</a></p>
+</section><section id="ch21-nbits" data-terms="compact-target"><h2>21.7 nBits: קידוד קומפקטי של מספר גדול</h2>
+<p><a class="term" data-term="compact-target" href="../glossary.html#glossary-compact-target">Compact Target</a> הוא קידוד של יעד גדול בתוך ארבעה בתים. אין קשר בינו לבין CompactSize שמקודד אורכים. בבית הגבוה נמצא מעריך e, ובחלק הנמוך מקדם c עם ביט סימן היסטורי. במקרה החיובי הפשוט שבו e≥3, מתקיים T=c·256<sup>e−3</sup>. כאשר e קטן מ־3 משתמשים בהזזה ימינה בהתאם.</p>
+<p>לדוגמה, 0x1d00ffff נותן e=29 ו־c=65535, ולכן T=65535·256²⁶=65535·2²⁰⁸. בסריאליזציה little-endian שדה nBits מופיע כ־<code>ff ff 00 1d</code>. אפשר לזהות שני תהליכים נפרדים: פענוח ארבעת הבתים למספר הקידוד, ואז פענוח המקדם והמעריך ליעד.</p>
+<p>לא כל מספר גדול נשמר בדיוק בקידוד הזה. הקידוד שומר מספר מוגבל של בתים משמעותיים, ולכן המרה ל־nBits ובחזרה יכולה לעגל יעד כלפי מטה. אם המקדם היה מפעיל את ביט הסימן, המקודד מזיז אותו ומגדיל את המעריך. שימוש ב־float כדי לחשב את היעד עלול להוסיף אובדן דיוק שאינו חלק מכללי הפרוטוקול.</p>
+<p>במעבדה נעבוד עם מספרים שלמים בלבד. נבדוק גם ערכים קטנים, ביט סימן, אפס וחריגה מ־256 סיביות. הפונקציה שמפענחת יעד עדיין אינה יודעת מה היעד הנדרש בגובה מסוים. הפרדה בין פענוח ייצוג לבין אימות הקשר היא אותו עיקרון שהופיע במפענח העסקאות.</p>
+</section><section id="ch21-probability" data-terms=""><h2>21.8 זמן המתנה והיעדר זיכרון</h2>
+<p>אם כל ניסיון מצליח בהסתברות p ובקירוב בלתי תלוי בניסיונות האחרים, ההסתברות לא להצליח ב־N ניסיונות היא <bdi dir="ltr">(1−p)<sup>N</sup></bdi>. לכן ההסתברות להצלחה אחת לפחות היא <bdi dir="ltr">1−(1−p)<sup>N</sup></bdi>. התוחלת של מספר הניסיונות עד ההצלחה הראשונה היא 1/p. תוחלת אינה התחייבות לסיום, ואינה מספר הניסיונות שאחריו חייב להיות פתרון.</p>
+<p>בעולם הצעצוע עם p=1/256, אחרי 256 ניסיונות ההסתברות להצלחה אחת לפחות היא בערך 63.3%, לא 100%. אחרי אלף כישלונות, הניסיון הבא אינו &quot;בשל יותר&quot; להצלחה, כל עוד המודל והיעד לא השתנו. העבודה שכבר הושקעה אינה מצטברת בתוך הכותרת כך שהגיבוב הבא נעשה נמוך יותר.</p>
+<p>נסמן ב־R את מספר ניסיונות הגיבוב לשנייה. זמן ההמתנה הממוצע במודל הוא <bdi dir="ltr">1/(R·p)</bdi>. זו משוואה שמחברת פרוטוקול לחומרה: היעד קובע הסתברות לניסיון, והחומרה קובעת כמה ניסיונות נעשים בזמן. הגדלת R של כלל הרשת מקצרת בתחילה את הזמן הממוצע עד הבלוק הבא, לפני מנגנון התאמת היעד.</p>
+<div class="teaching-lab" data-pow-lab>
+<h3>מעבדת הסתברות: גיבוב צעצוע בן 16 סיביות</h3>
+<p>בחרו יעד ומספר ניסיונות. החישוב מציג הסתברות במודל מתמטי; הוא אינו מפעיל כרייה ברשת.</p>
+<div class="lab-controls"><label>יעד T <input data-pow-target type="number" min="0" max="65535" value="255"></label><label>מספר ניסיונות <input data-pow-attempts type="number" min="0" max="1000000" value="256"></label></div>
+<output data-pow-output aria-live="polite"></output>
+<p class="lab-fallback">דוגמה לקריאה ולהדפסה: יעד 255 נותן סיכוי 1/256 לניסיון, תוחלת של 256 ניסיונות, וכ־63.3% להצלחה אחת לפחות בתוך 256 ניסיונות.</p>
+</div>
+<p>בפועל רשת אינה מעבדה קבועה: קצב הגיבוב משתנה, בלוקים מגיעים באיחור לעמיתים, והורים מתחרים משנים את מצב החיפוש. המודל מסביר את האקראיות הבסיסית, אך אינו חוזה הכנסה מובטחת של חוות כרייה או זמן אישור מובטח של עסקה.</p>
+<p>אם קושי <bdi dir="ltr">D</bdi> מגדיר בקירוב <bdi dir="ltr">D·2³²</bdi> ניסיונות צפויים לכל בלוק, אז עבור מרווח יעד של 600 שניות מתקבלת ההערכה <bdi dir="ltr">H≈D·2³²/600</bdi> גיבובים לשנייה. הערכה זו משתמשת <em>ביעד</em> הזמן, ואילו מדידת קצב בפועל מחלון קצר מושפעת ממזל חיפוש ושינוי כוח החישוב. לכן קושי יחיד אינו מד־מהירות ישיר של רגע נתון.</p>
+</section><section id="ch21-mining-loop" data-terms="extra-nonce"><h2>21.9 מה הכורה משנה כשה־nonce נגמר?</h2>
+<p>nNonce מכיל 32 סיביות, ולכן יש רק 2³² ערכים אפשריים עבור כותרת עם יתר שדות קבועים. חומרה מהירה יכולה לסרוק מרחב כזה במהירות. אם לא נמצא גיבוב מספיק נמוך, צריך לקבל כותרות שונות, לא להמשיך לספור מעבר לגודל השדה בלי לשנות בתים.</p>
+<p>אחת הדרכים היא לשנות <a class="term" data-term="extra-nonce" href="../glossary.html#glossary-extra-nonce">Extra Nonce</a> בתוך נתוני coinbase. השינוי משנה את txid של coinbase, את שורש Merkle של העסקאות ואת 76 הבתים שקודמים ל־nonce בכותרת. כך נפתח מרחב חדש של כותרות. Extra Nonce אינו שדה שביעי בכותרת. המיקום והחלוקה התפעולית שלו יכולים להיות חלק מפרוטוקול העבודה בין pool לכורים.</p>
+<p>דרכים נוספות עשויות לכלול עדכון זמן בגבולות המותרים ושינוי בחירת העסקאות. כל שינוי צריך לשמר תקפות. אין להגדיל את סכום coinbase כדי לייצר עוד אפשרויות חיפוש מעבר למותר; אין לשנות nBits כרצון הכורה. חופש החיפוש מוגבל בכללי הבלוק.</p>
+<p>הכורה בונה מועמד, גוזר ממנו כותרת, מריץ ניסיונות, ובמקרה הצלחה מפרסם את הבלוק. כשמגיע בלוק מתחרה תקף שהמערכת בוחרת לבנות עליו, הכורה בדרך כלל מעדכן את ההורה ואת המועמד. עבודה על ההורה הישן עדיין יכולה להניב בלוק, אך הוא עלול להישאר מחוץ לשרשרת הפעילה.</p>
+<p>מאגרי כרייה מחלקים משימות ומודדים גם shares: הוכחות שעומדות ביעד פנימי קל יותר, כדי להעריך תרומת עבודה. Share אינו בהכרח בלוק Bitcoin. רק אם הגיבוב עומד גם ביעד הרשת והבלוק עומד בכל הכללים הוא מועמד לקבלה כבלוק. את Stratum, ASICs וחלוקת העבודה נלמד בפרק ההנדסי של הכרייה.</p>
+</section><section id="ch21-retarget" data-terms="difficulty"><h2>21.10 התאמת קושי: מה מודדים ומה מחשבים</h2>
+<p><a class="term" data-term="difficulty" href="../glossary.html#glossary-difficulty">Difficulty</a> הוא יחס בין יעד ייחוס לבין היעד הנוכחי. ככל שהיעד קטן יותר, היחס גדול יותר. זהו אופן נוח לדווח על קושי; בדיקת הכותרת עצמה נעשית מול יעד שלם, ולא מול מספר קושי עשרוני מעוגל.</p>
+<p>בכללי mainnet המתוארים בגרסת הייחוס, יעד חדש נקבע בגבול כל 2,016 בלוקים. פרק הזמן הרצוי הוא 14 ימים, כלומר 1,209,600 שניות. באופן רעיוני, T<sub>new</sub>=T<sub>old</sub>·Δt/1,209,600. אם התקופה הייתה מהירה מדי, Δt קטן והיעד יורד. אם הייתה איטית, היעד עולה, עד גבול ה־powLimit. <a class="ref" href="#ch21-ref-core30-pow" aria-label="מקור 6">[6]</a></p>
+<p>החישוב בפועל מגביל את Δt לטווח שבין רבע מארבעה־עשר ימים לבין פי ארבעה מהם. לאחר כפל וחלוקה שלמים מגבילים את היעד ומקודדים אותו ל־nBits, עם העיגול הכרוך בקידוד. אין לעגל קודם את הקושי למספר עשרוני, להכפיל אותו ואז לנסות לשחזר יעד.</p>
+<p>יש כאן פרט גבול חשוב: בסיום התקופה הראשונה, ההפרש נמדד בין חותמות הזמן של גבהים 0 ו־2015; אלה 2,015 מרווחים בין 2,016 בלוקים. הנוסחה עדיין משתמשת בפרק הזמן המתוכנן של 2,016 כפול 600 שניות. מימוש שמנסה &quot;לתקן&quot; זאת בשקט אינו מממש את אותם כללי קונצנזוס.</p>
+<p>למשל, אם הזמן הנמדד חצי מן הרצוי, יעד שאינו נוגע בגבולות ייחתך בקירוב לחצי והקושי יוכפל. אם הזמן הנמדד הוא עשירית מן הרצוי, ההגבלה משתמשת ברבע ולא בעשירית. אלה דוגמאות אריתמטיות, לא נתוני קושי עכשוויים. רשתות בדיקה ו־regtest יכולות להשתמש בכללים מיוחדים; אין להעתיק אל mainnet כלל מינימום קושי מרשת בדיקה.</p>
+<p>התאמה אינה מתרחשת כל עשר דקות, ואינה מבטיחה בלוק כל עשר דקות. זהו מנגנון שמכוון את התוחלת לאורך זמן באמצעות נתוני שרשרת. שינוי חד בכוח הכרייה יכול ליצור תקופה מהירה או איטית לפני הגבול הבא.</p>
+<p>פער של 2,015 מרווחים קשור גם ל־<strong>Timewarp</strong>: כורים בעלי רוב כוח חישוב יכולים, תחת מגבלות חותמות הזמן, להשפיע על הזמנים שמשמשים להתאמת הקושי ולהוריד אותו לאורך תקופות. BIP94 הגדיר כלל מניעה ל־Testnet4; BIP54 מציע טיפול גם ברשת הראשית. אין לבלבל בין כלל שכבר פעיל ברשת בדיקה לבין הצעה לשינוי Mainnet. <a class="ref" href="#ch21-ref-bip94" aria-label="מקור 9">[9]</a> <a class="ref" href="#ch21-ref-bip54" aria-label="מקור 10">[10]</a></p>
+<p><strong>מבט בקוד המקור.</strong> שתי השורות הבאות מתוך <code>CalculateNextWorkRequired</code> ב־Bitcoin Core v30.0 הן לב חישוב יעד הקושי: יעד חדש מוכפל במשך הזמן שנמדד ומחולק במשך הרצוי. <code>nActualTimespan</code> כבר הוגבל לפני כן לטווח המותר; לאחר מכן היעד החדש מוגבל גם על ידי <code>powLimit</code>. מסלולי רשת בדיקה יכולים לשנות את נקודת ההתחלה לחישוב. <a class="ref" href="#ch21-ref-core30-pow" aria-label="מקור 6">[6]</a></p>
+<figure class="code-block source-excerpt"><div class="code-header"><span>Bitcoin Core · src/pow.cpp · קטע מקור מצוטט</span><button type="button" data-copy aria-label="העתקת הקוד">להעתיק</button></div><pre><code class="language-cpp">    bnNew *= nActualTimespan;
+    bnNew /= params.nPowTargetTimespan;</code></pre><figcaption class="code-caption">קוד חיצוני מתוך <a href="https://github.com/bitcoin/bitcoin/blob/v30.0/src/pow.cpp#L70-L71" rel="noreferrer">Bitcoin Core · src/pow.cpp</a> · v30.0 · שורות 70–71 · MIT. הקטע חלקי ואינו מימוש עצמאי.</figcaption></figure>
+<p>המכפלה היא של <em>היעד</em> ולא של מספר הגיבובים. אם הבלוקים הגיעו לאט יותר מן הרצוי, השבר גדול מ־1 והיעד גדל, ולכן קל יותר למצוא גיבוב שעומד בתנאי. חלוקת מספרים שלמים וגבולות הרשת הם חלק מכלל הקונצנזוס, לא רק פרטי מימוש.</p>
+</section><section id="ch21-chainwork" data-terms=""><h2>21.11 עבודה מצטברת אינה מספר בלוקים</h2>
+<p>לכותרת בעלת יעד T מייחסים ערך עבודה W=⌊2²⁵⁶/(T+1)⌋. זהו בקירוב מספר הניסיונות הצפוי למציאת גיבוב שעומד ביעד, מעוגל למספר שלם. העבודה המצטברת של נתיב מתקבלת מסכימת ערכי העבודה של בלוקיו. לכן שתי שרשראות באותו אורך יכולות לייצג כמויות עבודה שונות. <a class="ref" href="#ch21-ref-core30-chain" aria-label="מקור 7">[7]</a></p>
+<p>אין כאן מונה אמיתי של החשמל שהכורה צרך. ייתכן שכורה מצא פתרון בניסיון הראשון, וייתכן שחיפש זמן רב. מה שניתן לבדוק מבחוץ הוא הכותרת, היעד הנדרש והגיבוב. הפרוטוקול מייחס עבודה לפי קושי הבעיה, ולא לפי דיווח הכורה על מספר ניסיונות.</p>
+<p>גם גיבוב נמוך במיוחד אינו מקבל בונוס עבודה שרירותי. שני בלוקים שעומדים באותו יעד מקבלים אותה תרומת עבודה מחושבת, אף שאחד נראה &quot;נדיר יותר&quot; בתצוגת האפסים. אחרת כללי הבחירה היו תלויים במדד אחר מזה שהגדרנו.</p>
+<p>בחירת שרשרת אינה &quot;קבל את ההצעה עם הכי הרבה עבודה גם אם היא גונבת כסף&quot;. תקפות קודמת להשוואת מועמדים קבילים. בפרק הבא נבחן כיצד עוברים בין נתיבים, מה פירוש reorg, ומה רוב כוח גיבוב יכול ואינו יכול לעשות. כאן נסתפק בעיקרון: אורך, עבודה, תקפות וזמינות נתונים הם גדלים שונים.</p>
+<p>עבודה מצטברת מסבירה בחירת שרשרת, אך אינה מוכיחה שכל כורה מפרסם מיד בלוק שמצא. מודל <strong>Selfish Mining</strong> של Eyal ו־Sirer מראה כיצד הסתרה ופרסום מתוזמן עשויים להגדיל הכנסה יחסית גם ללא רוב מוחלט, בתלות ביתרון הפצה ובהתנהגות שאר הכורים. זהו ניתוח תמריצים תחת הנחות מפורשות, לא טענה שכל כורה קטן מרוויח מהאסטרטגיה. <a class="ref" href="#ch21-ref-selfish-mining-paper" aria-label="מקור 11">[11]</a></p>
+</section><section id="ch21-validation" data-terms=""><h2>21.12 מאמתים בלוק בשכבות</h2>
+<p>אפשר לארגן את בדיקות הבלוק לכמה שכבות מושגיות. הסדר המדויק בקוד מושפע גם מביצועים ומטמונים, אך כל השכבות נדרשות לפני שמקבלים מעבר מצב מלא.</p>
+<div class="scroll" tabindex="0"><table><thead><tr><th>שכבה</th><th>דוגמאות לשאלות</th><th>מה עדיין לא הוכח</th></tr></thead><tbody>
+<tr><td>מבנה</td><td>האם ניתן לפענח? האם coinbase ראשונה ואין נוספת? האם הגדלים מותרים?</td><td>הרשאות והקשר שרשרת</td></tr>
+<tr><td>התחייבויות</td><td>האם שורש העסקאות והתחייבות witness תואמים לתוכן?</td><td>האם העסקאות עצמן תקפות</td></tr>
+<tr><td>כותרת והקשר</td><td>האם ההורה מתאים, nBits נדרש, הזמן מותר והגיבוב עומד ביעד?</td><td>מצב UTXO וחתימות</td></tr>
+<tr><td>מעבר מצב</td><td>האם כל קלט קיים, מורשה ובשל? האם יש הוצאה כפולה? האם הסכומים תקינים?</td><td>השוואת הנתיב לנתיבים תקפים אחרים</td></tr>
+<tr><td>תגמול ובחירה</td><td>האם coinbase במסגרת התקרה? איזו שרשרת תקפה נבחרת?</td><td>אין הבטחת סופיות מוחלטת</td></tr>
+</tbody></table></div>
+<p>משקל בלוק לפי כללי SegWit מוגבל ל־4,000,000 יחידות, עם הבחנה בין ייצוג בסיסי ומלא. קיימת גם מגבלת עלות בדיקות חתימה. לכן &quot;בלוק הוא ארבעה מגה־בתים של כל תוכן שנרצה&quot; אינו תיאור נכון. חלוקת הבתים בין מידע בסיסי ל־witness משפיעה על המשקל. <a class="ref" href="#ch21-ref-core30-consensus" aria-label="מקור 5">[5]</a></p>
+<p>חותמת הזמן בכותרת צריכה להיות מאוחרת מ־Median Time Past של ההורה, ומוגבלת גם ביחס לזמן שהצומת משתמש בו לבדיקת עתיד. ב־Core v30.0 גבול העתיד הוא שעתיים. בלוק שעתידו רחוק מדי עשוי להיות לא קביל כרגע, ולהיות קביל מאוחר יותר אם כל יתר התנאים מתקיימים. אין לפרש את השדה כתעודת זמן חיצונית שמוכיחה מתי בדיוק כל עסקה נוצרה. <a class="ref" href="#ch21-ref-core30-validation" aria-label="מקור 8">[8]</a></p>
+<p>בדיקות מוקדמות זולות עוזרות להימנע מהוצאות חישוב על קלט פסול. אך מטמון &quot;כותרת עברה PoW&quot; אינו שקול למטמון &quot;כל הבלוק אומת&quot;. מערכות מאובטחות צריכות לשמור איזה תנאי כבר נבדק ובאיזה הקשר. ערבוב מצבי ביניים הוא מקור קלאסי לבאגי אימות.</p>
+</section><section id="ch21-halving" data-terms="block-subsidy"><h2>21.13 Halving: כלל בגובה, לא ביומן</h2>
+<p><a class="term" data-term="block-subsidy" href="../glossary.html#glossary-block-subsidy">Block Subsidy</a> מתחיל ב־50 BTC לבלוק, וב־mainnet נחתך בחצי כל 210,000 גבהים. החישוב נעשה ב־satoshis שלמים: subsidy(h)=5,000,000,000 &gt;&gt; ⌊h/210,000⌋, עם טיפול מפורש בגבולות ההזזה. הסימן &gt;&gt; הוא הזזה ימינה במספר שלם, כלומר חלוקה בחזקת שתיים תוך השמטת השבר. <a class="ref" href="#ch21-ref-core30-validation" aria-label="מקור 8">[8]</a></p>
+<div class="scroll" tabindex="0"><table><thead><tr><th>טווח גבהים</th><th>subsidy ב־satoshis</th><th>BTC</th></tr></thead><tbody>
+<tr><td><bdi dir="ltr">0–209,999</bdi></td><td>5,000,000,000</td><td>50</td></tr>
+<tr><td><bdi dir="ltr">210,000–419,999</bdi></td><td>2,500,000,000</td><td>25</td></tr>
+<tr><td><bdi dir="ltr">420,000–629,999</bdi></td><td>1,250,000,000</td><td>12.5</td></tr>
+<tr><td><bdi dir="ltr">630,000–839,999</bdi></td><td>625,000,000</td><td>6.25</td></tr>
+<tr><td><bdi dir="ltr">840,000–1,049,999</bdi></td><td>312,500,000</td><td>3.125</td></tr>
+</tbody></table></div>
+<p>הטבלה היא פונקציה של גובה, לא טענה מהו הגובה בזמן הקריאה. הביטוי &quot;כל ארבע שנים&quot; נובע מקצב ממוצע מתוכנן של בלוק בכעשר דקות. אין טיימר שמופעל בתאריך אזרחי ומקטין את התשלום בלי קשר לבלוקים שנוצרו.</p>
+<p>בגבול 210,000, צומת שמאמת את הבלוק משתמש בתקרה החדשה. אם הכורה בנה coinbase לפי התקרה של גובה 209,999, בלוק עם הוכחת עבודה תקינה עדיין יידחה בשל הנפקת יתר. זה מדגים כיצד כלל כלכלי הופך לתנאי מדויק בקוד.</p>
+<p>לא כל Halving ממשיך לייצר שבר קטן יותר לנצח. כאשר ההזזה מורידה את ההקצאה מתחת ל־satoshi אחד, התוצאה השלמה היא אפס. במדרגה שמספרה 32 עדיין מתקבל satoshi אחד לבלוק; ממדרגה 33, בגובה 6,930,000, ה־subsidy הוא אפס לפי הכלל הזה. עמלות יכולות להמשיך להתקיים גם אז.</p>
+</section><section id="ch21-supply" data-terms=""><h2>21.14 למה אומרים 21 מיליון?</h2>
+<p>אם מתעלמים מעיגול, סכום הטור <bdi dir="ltr">50+25+12.5</bdi>+… הוא 100. הכפלה ב־210,000 נותנת 21,000,000 BTC. זו האינטואיציה המתמטית של התקרה. אבל בתוכנה לא עובדים עם טור של מספרים ממשיים אינסופיים: עובדים עם satoshis שלמים ומספר סופי של מדרגות שאינן אפס.</p>
+<p>סכימת ההקצאות השלמות המתוכננות לכל הגבהים, כולל הקצאת Genesis הנומינלית, נותנת 2,099,999,997,690,000 satoshis, כלומר 20,999,999.9769 BTC. המעבדה מחשבת זאת ישירות. אין לפרש את המספר הזה כיתרה שניתן להוציא בפועל: Genesis אינה UTXO ניתנת להוצאה במימוש הרלוונטי, כורים יכולים לתבוע פחות מן המותר, ויש פלטים שאינם ניתנים להוצאה או שמפתחותיהם אבדו.</p>
+<p>נבחין בין שלושה גדלים: גבול ההנפקה המתוכנן לפי הכללים, ההנפקה שנוצרה בפועל בשרשרת, והערך שאנשים עדיין מסוגלים לשלוט בו ולהוציא. הראשון נגזר מן הנוסחה; השני מחייב ניתוח השרשרת; השלישי אינו ניתן למדידה מלאה מפני שאי אפשר לדעת בוודאות מי איבד מפתח.</p>
+<p>המספר MAX_MONEY שמופיע בבדיקות סכומים הוא גבול עזר בטווחי ערכים, ולא קופה מרכזית שממנה מפחיתים אחרי כל בלוק. ההנפקה נאכפת מקומית באמצעות בדיקת coinbase והיסטוריית מעברי המצב. המערכת אינה צריכה מנהל שמעדכן מדי יום את &quot;כמה נשאר להדפיס&quot;.</p>
+<p>היצע מוגבל אינו משפט מתמטי על מחיר עתידי. כדי להסיק מחיר דרושים ביקוש, נזילות, שימוש, חלופות וסיכונים. כאן הסברנו איך כלל היצע מתממש בפרוטוקול. את טענות הערך והמחלוקות הכלכליות ננתח בחלק הכלכלי, בלי להציג נוסחת הנפקה כהבטחת תשואה.</p>
+</section><section id="ch21-code" data-terms=""><h2>21.15 מעבדה: Merkle, יעד, עבודה והנפקה</h2>
+<p>הדוגמה הבאה מחברת את החשבון של הפרק. היא מחשבת שורש עם זיהוי מוטציה, ממירה יעד לקידוד קומפקטי, מבצעת את ליבת חשבון ההתאמה, מחשבת עבודה ו־subsidy, ומריצה חיפוש מוגבל על כותרת צעצוע. היעד בחיפוש קל בכוונה ואינו יעד mainnet תקף לדוגמה הזאת.</p>
+<figure class="code-block"><div class="code-header"><span>block_work.py</span><button type="button" data-copy aria-label="העתקת הקוד">להעתיק</button></div><pre><code class="language-python"><span class="tok-string">&quot;&quot;&quot;Teaching Bitcoin Merkle/target/subsidy arithmetic. Not a block validator.
+Integer-only arithmetic; explicit mainnet-style retarget parameters.
+&quot;&quot;&quot;</span>
+<span class="tok-keyword">from</span> hashlib <span class="tok-keyword">import</span> sha256
+<span class="tok-keyword">from</span> struct <span class="tok-keyword">import</span> pack
+
+
+<span class="tok-keyword">def</span> hash256(data):
+    <span class="tok-keyword">return</span> sha256(sha256(data).digest()).digest()
+
+
+<span class="tok-keyword">def</span> merkle_root(leaves):
+    <span class="tok-keyword">if</span> <span class="tok-keyword">not</span> leaves <span class="tok-keyword">or</span> any(type(x) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> bytes <span class="tok-keyword">or</span> len(x) != <span class="tok-number">32</span> <span class="tok-keyword">for</span> x <span class="tok-keyword">in</span> leaves):
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;nonempty list of 32-byte raw digests required&#x27;</span>)
+    level, mutated = list(leaves), <span class="tok-keyword">False</span>
+    <span class="tok-keyword">while</span> len(level) &gt; <span class="tok-number">1</span>:
+        <span class="tok-comment"># Check natural pairs BEFORE synthetic odd-leaf duplication.</span>
+        mutated |= any(level[i] == level[i+<span class="tok-number">1</span>] <span class="tok-keyword">for</span> i <span class="tok-keyword">in</span> range(<span class="tok-number">0</span>,len(level)-<span class="tok-number">1</span>,<span class="tok-number">2</span>))
+        <span class="tok-keyword">if</span> len(level) % <span class="tok-number">2</span>:
+            level.append(level[-<span class="tok-number">1</span>])
+        level = [hash256(level[i]+level[i+<span class="tok-number">1</span>]) <span class="tok-keyword">for</span> i <span class="tok-keyword">in</span> range(<span class="tok-number">0</span>,len(level),<span class="tok-number">2</span>)]
+    <span class="tok-keyword">return</span> level[<span class="tok-number">0</span>], mutated
+
+
+<span class="tok-keyword">def</span> target_from_bits(bits):
+    <span class="tok-keyword">if</span> type(bits) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> int <span class="tok-keyword">or</span> <span class="tok-keyword">not</span> <span class="tok-number">0</span> &lt;= bits &lt;= <span class="tok-number">0xffffffff</span>:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;uint32 bits required&#x27;</span>)
+    size, coefficient = bits &gt;&gt; <span class="tok-number">24</span>, bits &amp; <span class="tok-number">0x007fffff</span>
+    <span class="tok-keyword">if</span> bits &amp; <span class="tok-number">0x00800000</span>:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;negative compact target&#x27;</span>)
+    target = coefficient &gt;&gt; (<span class="tok-number">8</span>*(<span class="tok-number">3</span>-size)) <span class="tok-keyword">if</span> size &lt;= <span class="tok-number">3</span> <span class="tok-keyword">else</span> coefficient &lt;&lt; (<span class="tok-number">8</span>*(size-<span class="tok-number">3</span>))
+    <span class="tok-keyword">if</span> <span class="tok-keyword">not</span> <span class="tok-number">0</span> &lt; target &lt; <span class="tok-number">2</span>**<span class="tok-number">256</span>:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;zero or overflow target&#x27;</span>)
+    <span class="tok-keyword">return</span> target
+
+
+<span class="tok-keyword">def</span> bits_from_target(target):
+    <span class="tok-keyword">if</span> type(target) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> int <span class="tok-keyword">or</span> <span class="tok-keyword">not</span> <span class="tok-number">0</span> &lt; target &lt; <span class="tok-number">2</span>**<span class="tok-number">256</span>:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;positive uint256 target required&#x27;</span>)
+    size = (target.bit_length()+<span class="tok-number">7</span>)//<span class="tok-number">8</span>
+    coefficient = target &lt;&lt; (<span class="tok-number">8</span>*(<span class="tok-number">3</span>-size)) <span class="tok-keyword">if</span> size &lt;= <span class="tok-number">3</span> <span class="tok-keyword">else</span> target &gt;&gt; (<span class="tok-number">8</span>*(size-<span class="tok-number">3</span>))
+    <span class="tok-keyword">if</span> coefficient &amp; <span class="tok-number">0x00800000</span>:
+        coefficient &gt;&gt;= <span class="tok-number">8</span>
+        size += <span class="tok-number">1</span>
+    <span class="tok-keyword">return</span> (size &lt;&lt; <span class="tok-number">24</span>) | coefficient
+
+
+POW_LIMIT = int(<span class="tok-string">&#x27;00000000&#x27;</span>+<span class="tok-string">&#x27;f&#x27;</span>*<span class="tok-number">56</span>, <span class="tok-number">16</span>)
+PERIOD_SECONDS = <span class="tok-number">14</span>*<span class="tok-number">24</span>*<span class="tok-number">60</span>*<span class="tok-number">60</span>
+
+
+<span class="tok-keyword">def</span> retarget(old_bits, measured_seconds):
+    <span class="tok-keyword">if</span> type(measured_seconds) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> int:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;integer timespan required&#x27;</span>)
+    old = target_from_bits(old_bits)
+    <span class="tok-keyword">if</span> old &gt; POW_LIMIT:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;old target exceeds mainnet powLimit&#x27;</span>)
+    bounded = min(max(measured_seconds, PERIOD_SECONDS//<span class="tok-number">4</span>), PERIOD_SECONDS*<span class="tok-number">4</span>)
+    target = min(POW_LIMIT, old*bounded//PERIOD_SECONDS)
+    <span class="tok-keyword">if</span> target == <span class="tok-number">0</span>:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;synthetic input underflows target&#x27;</span>)
+    <span class="tok-keyword">return</span> bits_from_target(target)
+
+
+<span class="tok-keyword">def</span> block_work(target):
+    <span class="tok-keyword">if</span> type(target) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> int <span class="tok-keyword">or</span> <span class="tok-keyword">not</span> <span class="tok-number">0</span> &lt; target &lt; <span class="tok-number">2</span>**<span class="tok-number">256</span>:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;positive uint256 target required&#x27;</span>)
+    <span class="tok-keyword">return</span> (<span class="tok-number">1</span> &lt;&lt; <span class="tok-number">256</span>)//(target+<span class="tok-number">1</span>)
+
+
+<span class="tok-keyword">def</span> meets_target(raw_hash, target):
+    <span class="tok-keyword">if</span> type(raw_hash) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> bytes <span class="tok-keyword">or</span> len(raw_hash) != <span class="tok-number">32</span> <span class="tok-keyword">or</span> <span class="tok-keyword">not</span> <span class="tok-number">0</span> &lt; target &lt; <span class="tok-number">2</span>**<span class="tok-number">256</span>:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;32-byte hash and valid target required&#x27;</span>)
+    <span class="tok-keyword">return</span> int.from_bytes(raw_hash, <span class="tok-string">&#x27;little&#x27;</span>) &lt;= target
+
+
+<span class="tok-keyword">def</span> subsidy(height):
+    <span class="tok-keyword">if</span> type(height) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> int <span class="tok-keyword">or</span> height &lt; <span class="tok-number">0</span>:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;nonnegative integer height required&#x27;</span>)
+    halvings = height//<span class="tok-number">210_000</span>
+    <span class="tok-keyword">return</span> <span class="tok-number">0</span> <span class="tok-keyword">if</span> halvings &gt;= <span class="tok-number">64</span> <span class="tok-keyword">else</span> <span class="tok-number">5_000_000_000</span> &gt;&gt; halvings
+
+
+<span class="tok-keyword">def</span> mine_demo(prefix76, target, attempts=<span class="tok-number">100_000</span>):
+    <span class="tok-keyword">if</span> type(prefix76) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> bytes <span class="tok-keyword">or</span> len(prefix76) != <span class="tok-number">76</span>:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;header prefix must have 76 bytes&#x27;</span>)
+    <span class="tok-keyword">if</span> type(attempts) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> int <span class="tok-keyword">or</span> <span class="tok-keyword">not</span> <span class="tok-number">0</span> &lt;= attempts &lt;= <span class="tok-number">100_000</span>:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;bounded demo attempts required&#x27;</span>)
+    <span class="tok-keyword">if</span> type(target) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> int <span class="tok-keyword">or</span> <span class="tok-keyword">not</span> <span class="tok-number">0</span> &lt; target &lt; <span class="tok-number">2</span>**<span class="tok-number">256</span>:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;invalid demo target&#x27;</span>)
+    <span class="tok-keyword">for</span> nonce <span class="tok-keyword">in</span> range(attempts):
+        digest = hash256(prefix76+pack(<span class="tok-string">&#x27;&lt;I&#x27;</span>,nonce))
+        <span class="tok-keyword">if</span> meets_target(digest,target):
+            <span class="tok-keyword">return</span> nonce, digest[::-<span class="tok-number">1</span>].hex()
+    <span class="tok-keyword">return</span> <span class="tok-keyword">None</span>
+
+
+<span class="tok-keyword">if</span> __name__ == <span class="tok-string">&#x27;__main__&#x27;</span>:
+    leaves = [hash256(x) <span class="tok-keyword">for</span> x <span class="tok-keyword">in</span> (<span class="tok-string">b&#x27;A&#x27;</span>,<span class="tok-string">b&#x27;B&#x27;</span>,<span class="tok-string">b&#x27;C&#x27;</span>)]
+    root, mutated = merkle_root(leaves)
+    print(<span class="tok-string">&#x27;Three-leaf Merkle root:&#x27;</span>,root[::-<span class="tok-number">1</span>].hex(),<span class="tok-string">&#x27;mutated:&#x27;</span>,mutated)
+    print(<span class="tok-string">&#x27;Duplicated real leaf:&#x27;</span>, merkle_root(leaves+[leaves[-<span class="tok-number">1</span>]]) == (root,<span class="tok-keyword">True</span>))
+    print(<span class="tok-string">&#x27;Difficulty-one work:&#x27;</span>,block_work(target_from_bits(<span class="tok-number">0x1d00ffff</span>)))
+    print(<span class="tok-string">&#x27;Maximum scheduled satoshis including genesis:&#x27;</span>,
+          sum(subsidy(era*<span class="tok-number">210_000</span>)*<span class="tok-number">210_000</span> <span class="tok-keyword">for</span> era <span class="tok-keyword">in</span> range(<span class="tok-number">64</span>)))
+    <span class="tok-comment"># Arbitrary header bytes and extremely easy target: not valid mainnet mining.</span>
+    print(<span class="tok-string">&#x27;Toy search:&#x27;</span>,mine_demo(bytes(<span class="tok-number">76</span>), (<span class="tok-number">1</span> &lt;&lt; <span class="tok-number">248</span>)-<span class="tok-number">1</span>))
+</code></pre></figure><p class="code-caption">דוגמה 21.1. קוד מקורי לספר · מקור: <bdi dir="ltr">examples/python/block_work.py</bdi></p>
+<p>הפונקציה retarget מקבלת זמן נמדד. היא אינה מאתרת בעצמה את הבלוקים שמהם צריך למדוד, אינה בודקת אם הגובה הוא גבול תקופה ואינה מממשת חריגי רשתות בדיקה. במערכת אמיתית GetNextWorkRequired מספק את הקשר הזה. הפרדת האריתמטיקה מהקשר מאפשרת לבדוק כל אחד מהם, אך אסור לשכוח לחברם במאמת שלם.</p>
+<p>בדיקות הספר משוות את כותרת Genesis לגיבוב ההיסטורי, בודקות H=T לעומת H=T+1, בוחנות עיגול בקידוד יעד והגבלות התאמה, ומשוות את סכום ההנפקה למספר הצפוי. חיפוש הצעצוע מאומת מחדש באמצעות חישוב הגיבוב מן ה־nonce שהוחזר. אלה בדיקות של תכונות מוגדרות, לא הוכחה שהקוד יכול להצטרף לרשת כצומת.</p>
+<p>מחיקת רשת, חתימות, מסד נתונים ופורקים מן המעבדה מאפשרת לראות את החישוב בבירור. כדי להפוך אותה ל־Blockchain אמיתי יידרשו בדיוק השכבות שהפרק הפריד: פענוח קשיח, נתוני מצב, Script, הקשר שרשרת, מגבלות משאבים והתאוששות. חלק הבנייה המעשי יחזור לרכיבים האלה בהדרגה.</p>
+</section><section id="ch21-exercises" data-terms=""><h2>21.16 שאלות שמפרידות בין הסבר שטחי להבנה</h2>
+<ol>
+<li>כורה מצא גיבוב שעומד ביעד קל שהוא כתב ב־nBits. מדוע הצומת אינו חייב לקבלו? <strong>פתרון:</strong> היעד חייב להיות גם היעד הנדרש בהקשר השרשרת.</li>
+<li>במרחב של 16 סיביות, חשבו סיכוי הצלחה ליעד 0 וליעד 65,535. <strong>פתרון:</strong> 1/65,536 ו־1, בהתאמה. השימוש ב־T+1 חיוני בקצוות.</li>
+<li>למה [A,B,C] ו־[A,B,C,C] נותנים אותו שורש במעבדה? האם מצאנו התנגשות ב־SHA256? <strong>פתרון:</strong> לא; כלל השכפול יוצר אותם זוגות קלט.</li>
+<li>שינוי Extra Nonce אינו משנה את nNonce. הסבירו מדוע בכל זאת מתקבלת בעיית גיבוב חדשה.</li>
+<li>בלוק כולל coinbase של 313,000,000 satoshis בגובה 840,000 ועמלות של 100,000. האם הוא עומד בתקרה? <strong>פתרון:</strong> לא; המקסימום הוא 312,600,000.</li>
+<li>האם גיבוב נמוך פי אלף מעניק לבלוק פי אלף chainwork? <strong>פתרון:</strong> לא; תרומת העבודה נגזרת מן היעד התקף.</li>
+<li>הסבירו מדוע &quot;אחרי עשר דקות חייב להגיע בלוק&quot; ו־&quot;נותרו בדיוק כך וכך מטבעות זמינים&quot; הן שתי מסקנות שאינן נובעות מן הנוסחאות.</li>
+</ol>
+<p>עד כאן יש לנו עסקאות, הרשאות ובלוקים עם הוכחת עבודה. <a href="22-bitcoin-consensus.html">בפרק הבא</a> נבחן מה קורה כאשר שני בלוקים תקפים מתחרים, כיצד מצב חוזר לאחור ומתקדם בנתיב אחר, ומדוע אישורים מפחיתים סיכון אך אינם מבטלים אותו באופן מוחלט.</p>
+</section><section id="ch21-sources" data-terms=""><h2>מקורות והעמקה</h2><p>סקירת המקורות לפרק תועדה ב־18.10.2026; תאריך בדיקה מאוחר יותר מופיע ליד מקור שנוסף לאחר מכן. ההפניות תומכות בטענות הסמוכות להן; קטעי קוד חיצוניים מסומנים ומיוחסים בנפרד. יתר הדוגמאות, התרשימים והתרגילים מקוריים. אין בפרק נתוני שוק חיים.</p><ol><li id="ch21-ref-core30-block"><a dir="auto" href="https://github.com/bitcoin/bitcoin/blob/v30.0/src/primitives/block.h" rel="noreferrer">Bitcoin Core v30.0 — src/primitives/block.h</a><span class="source-note">Bitcoin Core contributors · v30.0 · נבדק: 2026-10-18</span><span class="source-note">מבנה הכותרת ורשימת עסקאות הבלוק. תג ייחוס, לא טענה לגרסה האחרונה. מקור ברישיון MIT; קוד המעבדה מקורי.</span></li><li id="ch21-ref-core30-merkle"><a dir="auto" href="https://github.com/bitcoin/bitcoin/blob/v30.0/src/consensus/merkle.cpp" rel="noreferrer">Bitcoin Core v30.0 — src/consensus/merkle.cpp</a><span class="source-note">Bitcoin Core contributors · v30.0 · נבדק: 2026-10-18</span><span class="source-note">ComputeMerkleRoot, זיהוי מוטציה ועלה coinbase אפס בעץ witness. תג ייחוס, לא טענה לגרסה האחרונה. מקור ברישיון MIT; קוד המעבדה מקורי.</span></li><li id="ch21-ref-bip141"><a dir="auto" href="https://github.com/bitcoin/bips/blob/master/bip-0141.mediawiki" rel="noreferrer">BIP141: Segregated Witness (Consensus layer)</a><span class="source-note">Bitcoin BIPs contributors · Specification accessed 2026-10-18 · נבדק: 2026-10-18</span><span class="source-note">נבדקו הגדרות txid/wtxid, witness ומשקל. מבנה התחייבות בבלוק מופנה לפרק 21; המעבדה אינה מאמתת Script.</span></li><li id="ch21-ref-bip34"><a dir="auto" href="https://bips.dev/34/" rel="noreferrer">BIP 34: Block v2, Height in Coinbase</a><span class="source-note">Bitcoin Improvement Proposals · 2012 · נבדק: 2026-10-30</span><span class="source-note"></span></li><li id="ch21-ref-core30-consensus"><a dir="auto" href="https://github.com/bitcoin/bitcoin/blob/v30.0/src/consensus/consensus.h" rel="noreferrer">Bitcoin Core v30.0 — src/consensus/consensus.h</a><span class="source-note">Bitcoin Core contributors · v30.0 · נבדק: 2026-10-18</span><span class="source-note">משקל בלוק, sigop cost והבשלת coinbase. תג ייחוס, לא טענה לגרסה האחרונה. מקור ברישיון MIT; קוד המעבדה מקורי.</span></li><li id="ch21-ref-core30-pow"><a dir="auto" href="https://github.com/bitcoin/bitcoin/blob/v30.0/src/pow.cpp" rel="noreferrer">Bitcoin Core v30.0 — src/pow.cpp</a><span class="source-note">Bitcoin Core contributors · v30.0 · נבדק: 2026-10-18</span><span class="source-note">GetNextWorkRequired, CalculateNextWorkRequired וגבולות יעד. מוסבר מסלול mainnet, לא כל חריגי רשתות הבדיקה. תג ייחוס, לא טענה לגרסה האחרונה. מקור ברישיון MIT; קוד המעבדה מקורי.</span></li><li id="ch21-ref-core30-chain"><a dir="auto" href="https://github.com/bitcoin/bitcoin/blob/v30.0/src/chain.cpp" rel="noreferrer">Bitcoin Core v30.0 — src/chain.cpp</a><span class="source-note">Bitcoin Core contributors · v30.0 · נבדק: 2026-10-18</span><span class="source-note">GetBlockProof וחישוב תרומת עבודה. תג ייחוס, לא טענה לגרסה האחרונה. מקור ברישיון MIT; קוד המעבדה מקורי.</span></li><li id="ch21-ref-core30-validation"><a dir="auto" href="https://github.com/bitcoin/bitcoin/blob/v30.0/src/validation.cpp" rel="noreferrer">Bitcoin Core v30.0 — Validation and chain activation</a><span class="source-note">Bitcoin Core contributors · v30.0 (fixed reference tag) · נבדק: 2026-10-18</span><span class="source-note">מסלולי mempool וחיבור בלוק, בחירת מועמדים, ענפים פסולים ו־reorg. סקירה נקודתית, לא ביקורת קוד מלאה. גרסת ייחוס קבועה, לא טענה לגרסה האחרונה. קוד המעבדות מקורי לספר.</span></li><li id="ch21-ref-bip94"><a dir="auto" href="https://bips.dev/94/" rel="noreferrer">BIP 94: Testnet 4</a><span class="source-note">Bitcoin Improvement Proposals · 2024 · נבדק: 2026-10-30</span><span class="source-note"></span></li><li id="ch21-ref-bip54"><a dir="auto" href="https://github.com/bitcoin/bips/blob/master/bip-0054.md" rel="noreferrer">BIP 54: Consensus Cleanup</a><span class="source-note">Bitcoin BIP authors · Status Complete; נבדק 2026-10-30 · נבדק: 2026-10-30</span><span class="source-note">הצעת כללי קונצנזוס לטיפול בין היתר בעסקאות 64 בתים וב-Timewarp; Complete מתייחס למפרט ולא להפעלה.</span></li><li id="ch21-ref-selfish-mining-paper"><a dir="auto" href="https://arxiv.org/abs/1311.0243" rel="noreferrer">Majority is not Enough: Bitcoin Mining is Vulnerable</a><span class="source-note">Ittay Eyal &amp; Emin Gün Sirer · 2014 · נבדק: 2026-10-30</span><span class="source-note"></span></li></ol></section></div><aside class="rail"><details open><summary>בפרק הזה</summary><ol><li><a href="#ch21-block">21.1 בלוק: הצעה מסודרת למעבר מצב</a></li><li><a href="#ch21-header">21.2 כותרת הבלוק: בדיוק 80 בתים</a></li><li><a href="#ch21-merkle">21.3 עץ Merkle של Bitcoin</a></li><li><a href="#ch21-witness-commitment">21.4 כיצד הבלוק מתחייב גם ל־witness?</a></li><li><a href="#ch21-coinbase">21.5 Coinbase: החריג שמנפיק, והגבול שמאמת</a></li><li><a href="#ch21-target">21.6 Target: תנאי מספרי פשוט לחיפוש קשה</a></li><li><a href="#ch21-nbits">21.7 nBits: קידוד קומפקטי של מספר גדול</a></li><li><a href="#ch21-probability">21.8 זמן המתנה והיעדר זיכרון</a></li><li><a href="#ch21-mining-loop">21.9 מה הכורה משנה כשה־nonce נגמר?</a></li><li><a href="#ch21-retarget">21.10 התאמת קושי: מה מודדים ומה מחשבים</a></li><li><a href="#ch21-chainwork">21.11 עבודה מצטברת אינה מספר בלוקים</a></li><li><a href="#ch21-validation">21.12 מאמתים בלוק בשכבות</a></li><li><a href="#ch21-halving">21.13 Halving: כלל בגובה, לא ביומן</a></li><li><a href="#ch21-supply">21.14 למה אומרים 21 מיליון?</a></li><li><a href="#ch21-code">21.15 מעבדה: Merkle, יעד, עבודה והנפקה</a></li><li><a href="#ch21-exercises">21.16 שאלות שמפרידות בין הסבר שטחי להבנה</a></li><li><a href="#ch21-sources">מקורות והעמקה</a></li></ol></details><div class="notes live"></div></aside></div><footer class="cfoot"><button class="done" data-complete="21" aria-pressed="false">לסמן שקראתי</button><a class="next" href="22-bitcoin-consensus.html"><small>הפרק הבא</small>Consensus, Forks ו־Reorganizations</a><a class="prev" href="20-bitcoin-signing.html">הפרק הקודם: חתימת עסקת Bitcoin</a></footer></article><script type="application/json" id="terms">{"block": {"h": "בלוק", "e": "Block", "d": "רשימה מסודרת של עסקאות עם כותרת והתחייבויות, המציעה מעבר מצב מן ההורה."}, "compact-target": {"h": "יעד בקידוד קומפקטי", "e": "Compact Target / nBits", "d": "ייצוג בן ארבעה בתים עם מקדם ומעריך; נבדל מ־CompactSize לקידוד אורכים."}, "extra-nonce": {"h": "ערך חיפוש נוסף ב־coinbase", "e": "Extra Nonce", "d": "נתון שמאפשר לשנות coinbase ואת שורש Merkle וכך לפתוח מרחב כותרות נוסף."}, "difficulty": {"h": "קושי כרייה", "e": "Difficulty", "d": "יחס בין יעד ייחוס ליעד הנוכחי; יעד קטן יותר משמעו חיפוש קשה יותר."}, "block-subsidy": {"h": "הקצאת הנפקה לבלוק", "e": "Block Subsidy", "d": "כמות הכסף החדש המותרת ב־coinbase לפי הגובה; אינה כוללת עמלות."}}</script></main>
+<dialog id="menu" aria-label="כל הפרקים"></dialog>
+<dialog id="search" aria-label="חיפוש"><form method="dialog"><label class="sr" for="q">חיפוש בספר</label><input id="q" type="search" placeholder="מושג, ביטוי או שם" autocomplete="off"><button>סגירה</button></form><div class="hits" aria-live="polite"></div></dialog>
+<div class="toast" role="status"></div><div class="pop" hidden></div><script src="../assets/chapters.js" defer></script><script src="../assets/book-labs.js" defer></script><script src="../assets/app.js" defer></script></body></html>

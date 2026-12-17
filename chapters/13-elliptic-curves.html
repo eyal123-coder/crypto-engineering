@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl" data-root="../"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>עקומים אליפטיים ו־secp256k1 | הנדסת מערכות קריפטו</title><meta name="description" content="מהו מפתח ציבורי כנקודה: חשבון מלא על עקום קטן, הפרמטרים האמיתיים וקידוד בטוח של קלטים."><meta property="og:title" content="עקומים אליפטיים ו־secp256k1 | הנדסת מערכות קריפטו"><meta property="og:description" content="מהו מפתח ציבורי כנקודה: חשבון מלא על עקום קטן, הפרמטרים האמיתיים וקידוד בטוח של קלטים."><meta name="theme-color" content="#1a1846"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%231a1846' d='M0 0h32v32H0z'/%3E%3Cpath fill='%238f9bff' d='M5 5h6v6H5zM21 5h6v6h-6zM13 13h6v6h-6zM5 21h6v6H5z'/%3E%3Cpath fill='%23ffd23f' d='M13 5h6v6h-6zM21 21h6v6h-6z'/%3E%3C/svg%3E"><link rel="stylesheet" href="../assets/style.css">
+<script>try{if(localStorage.getItem('ce:sheet')==='dark')document.documentElement.dataset.sheet='dark'}catch(e){}</script></head>
+<body data-view="chapter"><a class="skip" href="#main">דילוג לתוכן</a>
+<header class="top"><a class="brand" href="../index.html">הנדסת מערכות קריפטו</a><span class="now"></span><nav><a href="../glossary.html">מילון</a><button data-open="menu">כל הפרקים</button><button data-open="search" aria-keyshortcuts="Control+K Meta+K">חיפוש</button></nav><div class="progress"></div></header>
+<main id="main"><article id="chapter" data-chapter="13"><header class="chead"><p class="part">פרק 13, מתמטיקה וקריפטוגרפיה</p><h1>עקומים אליפטיים ו־secp256k1</h1><p class="lead">מהו מפתח ציבורי כנקודה: חשבון מלא על עקום קטן, הפרמטרים האמיתיים וקידוד בטוח של קלטים.</p>
+<div class="brief"><div><h2>בסיום הפרק תוכלו</h2><ul><li>לחשב חיבור נקודות וכפל בסקלר</li><li>להבדיל בין מודולוס השדה לסדר החבורה</li><li>לפענח מפתח secp256k1 דחוס ולדחות קלט פסול</li><li>להפריד נכונות מתמטית מבטיחות עיבוד סודות</li></ul></div><div><h2>לפני שמתחילים</h2><p><a href="08-mathematics.html">8. המתמטיקה הדרושה</a><a href="11-randomness.html">11. אקראיות וגזירת מפתחות</a><a href="12-signatures.html">12. מפתחות וחתימות דיגיטליות</a></p><p class="facts">16 דקות קריאה. טיוטה ערוכה, מהדורה 0.1. סקירת מקורות: 18.10.2026.</p></div></div></header><div class="body"><div class="txt sheet"><section id="ch13-purpose" data-terms="elliptic-curve"><h2>13.1 מממשק חתימה לפעולה שאפשר לחשב</h2>
+<p>בפרק הקודם ראינו איך אפשר לבנות חתימה חד־פעמית בעזרת גיבוב. כעת נלמד מבנה מתמטי שמאפשר חתימות קצרות ושימושים רבים במפתח אחד. המטרה איננה לזכור שם של עקום, אלא להבין מה קורה כשספרייה מקבלת מספר פרטי ומחזירה מפתח ציבורי. לשם כך צריך להבחין בין שלושה טיפוסים: מספרים בשדה, נקודות על עקום ומספרים שפועלים על נקודות.</p>
+<p><a class="term" data-term="elliptic-curve" href="../glossary.html#glossary-elliptic-curve">עקום אליפטי</a> בהקשר שלנו הוא אוסף פתרונות של משוואה מעל שדה סופי, יחד עם נקודה מיוחדת וחוק חיבור. הוא אינו אליפסה, ואינו תמונה של קו שהתוכנה מזיזה עליו סמן. השם הגיע מן המתמטיקה; באלגוריתם נעבוד בשלמים, בשאריות ובזוגות קואורדינטות. אין צורך לחשב סינוסים, מרחקים או מספרי נקודה צפה.</p>
+<p>אנלוגיה מועילה היא לוח משחק סופי עם פעולה שמקבלת שני מצבים ומחזירה מצב שלישי. אפשר לבצע שוב ושוב את אותה פעולה, וכללי המשחק מוסכמים. אולם זו איננה הליכה לשכן הקרוב על הלוח. שתי נקודות קרובות בציור אינן בהכרח קשורות בפעולת החיבור. האנלוגיה מסבירה את הסופיות, לא את חוק הפעולה ולא את אבטחתו.</p>
+<p>הפרק נשען על חשבון מודולרי, הופכי וחבורה מ־<a href="08-mathematics.html">פרק המתמטיקה</a>. אם הביטוי &quot;הופכי של 2 מודולו 17&quot; עדיין אינו ברור, כדאי לחזור אליו לפני ההמשך. נתחיל בעקום זעיר שכל נקודותיו ניתנות למנייה, נחשב מפתח ביד, ואז נחליף את הפרמטרים באלה של secp256k1. הגדלת המספרים משנה את עלות התקיפה; היא אינה משנה את המשמעות של חיבור נקודות.</p>
+</section><section id="ch13-field" data-terms=""><h2>13.2 השדה והמשוואה</h2>
+<p>נבחר ראשוני p הגדול מ־3. השדה Fₚ מיוצג באמצעות השלמים 0 עד p−1. כל חיבור, חיסור וכפל של קואורדינטות מסתיים בהפחתה מודולו p. חלוקה במספר שאינו אפס פירושה כפל בהופכי שלו בשדה. משום ש־p ראשוני, לכל איבר שאינו אפס יש הופכי. ייצוג התוצאה חייב להיות קנוני גם כאשר חישוב ביניים שלילי.</p>
+<div class="formula" role="math" aria-label="משוואת עקום אליפטי מעל שדה ראשוני">y² ≡ x³ + ax + b (mod p)</div>
+<p>x ו־y הם הקואורדינטות; a ו־b הם פרמטרים קבועים, לא מפתחות. הצורה הזאת נקראת צורת Weierstrass קצרה. כדי לקבל עקום לא־סינגולרי נדרוש <bdi dir="ltr">4a³+27b² ≠ 0 mod p</bdi>. התנאי מונע מקרים מנוונים שבהם המבנה המתמטי הרצוי נשבר. הוא אינו לבדו בדיקת התאמה לקריפטוגרפיה: גם מספר הנקודות, סדר תת־החבורה ותכונות נוספות חשובים.</p>
+<p>למעבדה נבחר p=17, ‏a=2, ‏b=2. לכן <bdi dir="ltr">y²=x³+2x+2 mod 17</bdi>. עבור x=5 נקבל <bdi dir="ltr">125+10+2=137≡1</bdi>, ולכן y=1 מתאים. גם y=16 מתאים, כי <bdi dir="ltr">16²=256≡1</bdi>. לעומת זאת (5,2) אינה נקודה: 4 אינו שווה ל־1 בשדה הזה. זוג של שני מספרים בטווח אינו בהכרח מפתח ציבורי אפשרי.</p>
+<p>התנאי הלא־סינגולרי מתקיים: <bdi dir="ltr">4·2³+27·2²=140≡4 mod 17</bdi>. כל החשבונות בדוגמה משתמשים בשלמים מדויקים. שימוש בטיפוס float והוספת סבולת השוואה יהיו שגיאה מושגית: השאלה היא שוויון מדויק בשדה, לא קרבה גאומטרית. SEC 1 מגדיר את מבנה הנקודות והפעולות; הדוגמאות הקטנות כאן הן חישובים לימודיים מקוריים. <a class="ref" href="#ch13-ref-sec1-v2" aria-label="מקור 1">[1]</a></p>
+</section><section id="ch13-infinity" data-terms="point-at-infinity"><h2>13.3 נקודת האינסוף והנקודה הנגדית</h2>
+<p>אל זוגות הקואורדינטות נוסיף את <a class="term" data-term="point-at-infinity" href="../glossary.html#glossary-point-at-infinity">נקודת האינסוף</a>, המסומנת O. היא איבר היחידה של חבורת הנקודות: <bdi dir="ltr">P+O=O+P=P</bdi>. השם אינו מחייב להציב מספר עצום בקואורדינטה. בקוד נייצג אותה ב־None, וכך לא נתבלבל בינה לבין זוג מספרים אמיתי.</p>
+<p>הנקודה הנגדית ל־<bdi dir="ltr">P=(x,y)</bdi> היא <bdi dir="ltr">−P=(x,−y mod p)</bdi>. לשתי הנקודות אותה קואורדינטת x. במעבדה, הנגדית של (5,1) היא (5,16). סכומן O. הביטוי &quot;נגדית&quot; מתייחס לחוק החבורה; אין הכוונה שמספר המפתח הציבורי שלילי או שצריך לכתוב סימן מינוס בפורמט הבינרי.</p>
+<p>חשוב לא לזהות את O עם (0,0). על עקום המעבדה (0,0) כלל אינה נקודה, כי אגף ימין שווה ל־2. על עקומים אחרים היא עשויה להיות נקודה תקינה עם תפקיד אחר. בדיקות התוכנה כוללות גם עקום נוסף שבו (0,0) קיימת וסדרה 2, כדי לוודא שהייצוג המיוחד אינו נשען בטעות על קואורדינטות אפס.</p>
+<p>כאשר y=0, הנקודה היא הנגדית של עצמה, ולכן <bdi dir="ltr">P+P=O</bdi>. טיפול במקרה הזה חייב להופיע לפני ניסיון לחשב הופכי של <bdi dir="ltr">2y</bdi>. לא קיים הופכי של אפס. חריגה שהספרייה זורקת כאן איננה &quot;תקלה נדירה&quot; במתמטיקה אלא מקרה שהאלגוריתם אמור להגדיר.</p>
+</section><section id="ch13-add" data-terms="point-addition"><h2>13.4 חוק חיבור הנקודות</h2>
+<p><a class="term" data-term="point-addition" href="../glossary.html#glossary-point-addition">חיבור נקודות</a> אינו חיבור רכיב־רכיב. אם <bdi dir="ltr">P=(x₁,y₁)</bdi> ו־<bdi dir="ltr">Q=(x₂,y₂)</bdi> שונות ואינן נגדיות, מחשבים תחילה ערך λ, ולאחר מכן את קואורדינטות התוצאה. λ מכונה שיפוע בגלל המקור הגאומטרי של הנוסחאות, אך כאן הוא איבר בשדה סופי.</p>
+<div class="formula" role="math" aria-label="חיבור שתי נקודות שונות">λ = (y₂−y₁)(x₂−x₁)⁻¹ mod p<br>x₃ = λ²−x₁−x₂ mod p<br>y₃ = λ(x₁−x₃)−y₁ mod p</div>
+<p>הסימון <bdi dir="ltr">t⁻¹</bdi> הוא הופכי מודולרי. מעל המספרים הממשיים אפשר לדמיין ישר שחוצה את העקום ואז שיקוף של נקודת החיתוך השלישית. בשדה סופי נפעיל את הנוסחאות האלגבריות עצמן. ציור רציף יכול לתת אינטואיציה למקור החוק, אך אינו תיאור של מרחב החישוב.</p>
+<p>לחיבור נקודה לעצמה, הקרוי הכפלת נקודה, משתמשים ב־<bdi dir="ltr">λ=(3x₁²+a)(2y₁)⁻¹ mod p</bdi>, ובאותן נוסחאות לתוצאה עם x₂=x₁. לפני שני המסלולים מטפלים ב־O ובנקודות נגדיות. אין לבצע חלוקה רגילה ואז להפעיל % בסוף; החלוקה עצמה כבר חייבת להיות בשדה.</p>
+<p>נחשב <bdi dir="ltr">2G</bdi> עבור <bdi dir="ltr">G=(5,1)</bdi>. המונה הוא 77, ששאריתו 9. המכנה הוא 2, וההופכי שלו 9 כי <bdi dir="ltr">2·9≡1</bdi>. לכן <bdi dir="ltr">λ=9·9≡13</bdi>. נקבל <bdi dir="ltr">x₃=169−10=159≡6</bdi>, ואחריו <bdi dir="ltr">y₃=13(5−6)−1=−14≡3</bdi>. כלומר <bdi dir="ltr">2G=(6,3)</bdi>. בדיקה בלתי תלויה מציבה 6 ו־3 במשוואת העקום ומקבלת 9 בשני האגפים.</p>
+<p>כעת <bdi dir="ltr">3G=G+2G</bdi>. השיפוע הוא <bdi dir="ltr">(3−1)/(6−5)=2</bdi> בשדה, ולכן <bdi dir="ltr">x₃=4−5−6≡10</bdi> ו־<bdi dir="ltr">y₃=2(5−10)−1≡6</bdi>. התוצאה (10,6), ולא (11,4) שהיינו מקבלים מחיבור קואורדינטות נאיבי. זו דוגמה טובה לבדיקת יחידה: היא מבחינה בין שני אלגוריתמים שנראים לכאורה כמו &quot;חיבור&quot;.</p>
+</section><section id="ch13-multiply" data-terms="scalar-multiplication"><h2>13.5 כפל בסקלר: מהרבה חיבורים למספר קטן של צעדים</h2>
+<p><a class="term" data-term="scalar-multiplication" href="../glossary.html#glossary-scalar-multiplication">כפל בסקלר</a> הוא הפעלת חוק החיבור מספר שלם של פעמים. <bdi dir="ltr">kP</bdi> פירושו סכום של k עותקים של P כאשר k חיובי; <bdi dir="ltr">0P=O</bdi>, ולסקלר שלילי משתמשים בנקודה הנגדית. הסקלר הוא מספר, P היא נקודה והתוצאה נקודה. הביטוי <bdi dir="ltr">(kx,ky)</bdi> אינו ההגדרה.</p>
+<p>חיבור חוזר k פעמים אינו מעשי כאשר k בן מאות ביטים. אלגוריתם double-and-add משתמש בייצוג הבינרי. למשל <bdi dir="ltr">13=8+4+1</bdi>, ולכן <bdi dir="ltr">13G=8G+4G+G</bdi>. מחשבים G, ‏2G, ‏4G ו־8G באמצעות הכפלות נקודה, ומשלבים את אלה שהביט המתאים להם הוא 1. נדרשות פעולות במספר שגדל בקירוב עם אורך המספר בביטים ולא עם ערכו.</p>
+<p>במימוש שלנו התוצאה מתחילה ב־O. בכל סיבוב בודקים את הביט התחתון של הסקלר: אם הוא 1, מוסיפים את הנקודה הנוכחית לתוצאה. אחר כך מכפילים את הנקודה ומזיזים את הסקלר ביט ימינה. אפשר לשמור בכל שלב אינווריאנט: הסכום שכבר נצבר ועוד תרומת הביטים שנותרו שווה למכפלה המקורית. כך אפשר להסביר מדוע האלגוריתם נכון בלי לבדוק כל מספר אפשרי.</p>
+<p>חשוב להפריד יעילות מבטיחות. מספר החיבורים והענף המותנה בדוגמה תלויים בביטים של הסקלר. אם זהו מפתח פרטי, מדידות זמן, צריכת חשמל או פעילות חומרה עשויות לחשוף מידע. הקוד מיועד לבדיקת משוואות על ערכים לימודיים, לא לטיפול במפתח של ארנק. העובדה שאין print של הסוד אינה מונעת דליפת צד.</p>
+<p><em>Montgomery ladder</em> הוא שם למשפחת אלגוריתמים שמבצעת דפוס פעולות קבוע יותר לכל ביט ומסייעת לצמצם תלות גלויה בביט הסודי. הוא אינו הבטחה אוטומטית לעמידות מול כל ערוץ צד: גם בחירת קואורדינטות, גישה לזיכרון, חריגות ומימוש חומרה חשובים. ספריית libsecp256k1 משתמשת בטכניקות אחרות ומותאמות למטרותיה, ובפרט נמנעת מענפים התלויים בסוד במסלולים הרלוונטיים.<a class="ref" href="#ch13-ref-libsecp256k1" aria-label="מקור 4">[4]</a></p>
+<p>הנה כמה כפולות במעבדה: <bdi dir="ltr">4G=(3,1)</bdi>, ‏<bdi dir="ltr">7G=(0,6)</bdi>, ‏<bdi dir="ltr">8G=(13,7)</bdi>, ‏<bdi dir="ltr">13G=(16,4)</bdi>. אפשר לבדוק את 13G גם במסלול <bdi dir="ltr">8G+4G+G</bdi> וגם ב־13 חיבורים. שוויון התוצאות הוא בדיקת נכונות שימושית; הוא עדיין אינו הוכחה לאבטחה.</p>
+</section><section id="ch13-order" data-terms="point-order cofactor"><h2>13.6 מחולל, סדר ותת־חבורה</h2>
+<p><a class="term" data-term="point-order" href="../glossary.html#glossary-point-order">סדר נקודה</a> G הוא השלם החיובי הקטן ביותר n שעבורו <bdi dir="ltr">nG=O</bdi>. במעבדה סדר G הוא 19. יש 18 נקודות בעלות קואורדינטות ועוד O, וכל אחת מהן מופיעה ברשימה <bdi dir="ltr">0G,1G,…,18G</bdi>. לכן G מחוללת את כל החבורה הזאת. בעקומים אחרים המחולל שנבחר עשוי ליצור רק תת־חבורה.</p>
+<p>המספר p=17 קובע את חשבון הקואורדינטות. המספר n=19 קובע את המחזור של כפולות G. מכאן <bdi dir="ltr">20G=G</bdi>, אבל אין להסיק <bdi dir="ltr">17G=O</bdi>. בלבול בין p ל־n הוא מקור נפוץ למימוש שחותם על חלק מהקלטים ונכשל באחרים. נכתוב תמיד ליד נוסחה באיזה מודולוס פועלים.</p>
+<p><a class="term" data-term="cofactor" href="../glossary.html#glossary-cofactor">ה־cofactor</a> הוא היחס <bdi dir="ltr">h=#E(Fₚ)/n</bdi>, כאשר המונה הוא מספר כל נקודות העקום, כולל O. במעבדה h=1. למספר הזה יש משמעות בהערכת מפתחות זרים: עצם ההשתייכות לעקום אינה מבטיחה בהכרח השתייכות לתת־החבורה שהפרוטוקול התכוון אליה. לכן בבדיקה כללית של מפתח ציבורי נבחן גם <bdi dir="ltr">nQ=O</bdi> ואת התנאי <bdi dir="ltr">Q≠O</bdi>.</p>
+<p>אפשר לצמצם סקלרים מודולו n כאשר פועלים על נקודה שידוע שסדרה מחלק את n. אך אסור להכניס את ההנחה לתוך בדיקת ההנחה עצמה. אם הפונקציה mul מצמצמת תמיד את הסקלר מודולו n, קריאה <bdi dir="ltr">mul(n,Q)</bdi> תהפוך אוטומטית ל־<bdi dir="ltr">mul(0,Q)</bdi>. אז כל נקודה תעבור לכאורה את בדיקת הסדר. במימוש הלימודי אין צמצום אוטומטי כזה.</p>
+<p>ספירת נקודות בעקום קטן אפשרית על ידי מעבר על כל זוגות x,y. בעקום בגודל קריפטוגרפי זו אינה שיטת עבודה. משתמשים בפרמטרים שנבדקו ובתוצאות מתמטיות מתאימות. אין לבחור מספרים גדולים שנראים אקראיים ולהניח שנוצרה חבורה בטוחה. הקוד שלנו מקבל פרמטרים קבועים ומהימנים, ואינו כלי לאישור עקומים חדשים.</p>
+
+<figure class="diagram"><svg viewBox="20 10 550 480" role="img" aria-labelledby="ch13-grid-title ch13-grid-desc" xmlns="http://www.w3.org/2000/svg">
+<title id="ch13-grid-title">נקודות העקום מעל השדה בן 17 האיברים</title>
+<desc id="ch13-grid-desc">18 נקודות סופיות. כל זוג נגדיות חולק קואורדינטת x; נקודת האינסוף אינה מוצגת ברשת. G היא 5,1; כפולתה 2G היא 6,3; 3G היא 10,6.</desc>
+<path d="M65,55 V455 M65,455 H497" stroke="currentColor" opacity="0.12"/>
+<g fill="currentColor" font-size="14" text-anchor="middle"><text x="65" y="478">0</text><text x="43" y="460">0</text></g>
+<path d="M92,55 V455 M65,430 H497" stroke="currentColor" opacity="0.12"/>
+<path d="M119,55 V455 M65,405 H497" stroke="currentColor" opacity="0.12"/>
+<g fill="currentColor" font-size="14" text-anchor="middle"><text x="119" y="478">2</text><text x="43" y="410">2</text></g>
+<path d="M146,55 V455 M65,380 H497" stroke="currentColor" opacity="0.12"/>
+<path d="M173,55 V455 M65,355 H497" stroke="currentColor" opacity="0.12"/>
+<g fill="currentColor" font-size="14" text-anchor="middle"><text x="173" y="478">4</text><text x="43" y="360">4</text></g>
+<path d="M200,55 V455 M65,330 H497" stroke="currentColor" opacity="0.12"/>
+<path d="M227,55 V455 M65,305 H497" stroke="currentColor" opacity="0.12"/>
+<g fill="currentColor" font-size="14" text-anchor="middle"><text x="227" y="478">6</text><text x="43" y="310">6</text></g>
+<path d="M254,55 V455 M65,280 H497" stroke="currentColor" opacity="0.12"/>
+<path d="M281,55 V455 M65,255 H497" stroke="currentColor" opacity="0.12"/>
+<g fill="currentColor" font-size="14" text-anchor="middle"><text x="281" y="478">8</text><text x="43" y="260">8</text></g>
+<path d="M308,55 V455 M65,230 H497" stroke="currentColor" opacity="0.12"/>
+<path d="M335,55 V455 M65,205 H497" stroke="currentColor" opacity="0.12"/>
+<g fill="currentColor" font-size="14" text-anchor="middle"><text x="335" y="478">10</text><text x="43" y="210">10</text></g>
+<path d="M362,55 V455 M65,180 H497" stroke="currentColor" opacity="0.12"/>
+<path d="M389,55 V455 M65,155 H497" stroke="currentColor" opacity="0.12"/>
+<g fill="currentColor" font-size="14" text-anchor="middle"><text x="389" y="478">12</text><text x="43" y="160">12</text></g>
+<path d="M416,55 V455 M65,130 H497" stroke="currentColor" opacity="0.12"/>
+<path d="M443,55 V455 M65,105 H497" stroke="currentColor" opacity="0.12"/>
+<g fill="currentColor" font-size="14" text-anchor="middle"><text x="443" y="478">14</text><text x="43" y="110">14</text></g>
+<path d="M470,55 V455 M65,80 H497" stroke="currentColor" opacity="0.12"/>
+<path d="M497,55 V455 M65,55 H497" stroke="currentColor" opacity="0.12"/>
+<g fill="currentColor" font-size="14" text-anchor="middle"><text x="497" y="478">16</text><text x="43" y="60">16</text></g>
+<circle cx="200" cy="430" r="6" fill="currentColor"><title>1G = (5,1)</title></circle>
+<text x="210" y="420" font-size="16" fill="currentColor">1G</text>
+<circle cx="227" cy="380" r="6" fill="currentColor"><title>2G = (6,3)</title></circle>
+<text x="237" y="370" font-size="16" fill="currentColor">2G</text>
+<circle cx="335" cy="305" r="6" fill="currentColor"><title>3G = (10,6)</title></circle>
+<text x="345" y="295" font-size="16" fill="currentColor">3G</text>
+<circle cx="146" cy="430" r="6" fill="currentColor"><title>4G = (3,1)</title></circle>
+<circle cx="308" cy="55" r="6" fill="currentColor"><title>5G = (9,16)</title></circle>
+<circle cx="497" cy="130" r="6" fill="currentColor"><title>6G = (16,13)</title></circle>
+<circle cx="65" cy="305" r="6" fill="currentColor"><title>7G = (0,6)</title></circle>
+<circle cx="416" cy="280" r="6" fill="currentColor"><title>8G = (13,7)</title></circle>
+<circle cx="254" cy="305" r="6" fill="currentColor"><title>9G = (7,6)</title></circle>
+<circle cx="254" cy="180" r="6" fill="currentColor"><title>10G = (7,11)</title></circle>
+<circle cx="416" cy="205" r="6" fill="currentColor"><title>11G = (13,10)</title></circle>
+<circle cx="65" cy="180" r="6" fill="currentColor"><title>12G = (0,11)</title></circle>
+<circle cx="497" cy="355" r="6" fill="currentColor"><title>13G = (16,4)</title></circle>
+<circle cx="308" cy="430" r="6" fill="currentColor"><title>14G = (9,1)</title></circle>
+<circle cx="146" cy="55" r="6" fill="currentColor"><title>15G = (3,16)</title></circle>
+<circle cx="335" cy="180" r="6" fill="currentColor"><title>16G = (10,11)</title></circle>
+<circle cx="227" cy="105" r="6" fill="currentColor"><title>17G = (6,14)</title></circle>
+<circle cx="200" cy="55" r="6" fill="currentColor"><title>18G = (5,16)</title></circle>
+<g fill="currentColor" font-size="18"><text x="518" y="458">x</text><text x="60" y="34">y</text><text x="540" y="100">O</text></g></svg><figcaption>איור 13.1. נקודות בדידות, ללא קו רציף ביניהן. O מסומנת בנפרד, מחוץ למערכת הקואורדינטות. חיבור נקודות אינו חיבור וקטורים בציור.</figcaption></figure>
+</section><section id="ch13-secret" data-terms="ecdlp"><h2>13.7 המפתח הפרטי והבעיה ההפוכה</h2>
+<p>נבחר סקלר פרטי d מתוך <bdi dir="ltr">1,…,n−1</bdi>, ונחשב <bdi dir="ltr">Q=dG</bdi>. במעבדה d=7 נותן <bdi dir="ltr">Q=(0,6)</bdi>. הקורא יכול למצוא את d על ידי ניסיון של כל 18 האפשרויות. לכן הדוגמה מלמדת את הממשק אך אינה מציעה אבטחה כלשהי. מפתח פרטי אינו חייב להיות טקסט סודי מורכב; הוא מספר בתחום מוגדר שנבחר באופן מתאים.</p>
+<p><a class="term" data-term="ecdlp" href="../glossary.html#glossary-ecdlp">בעיית הלוגריתם הדיסקרטי על עקום אליפטי</a> מבקשת לשחזר d מתוך G ו־Q. &quot;לוגריתם&quot; כאן אינו הפונקציה log שמפעילים על קואורדינטת x. השם מתייחס לבעיה ההפוכה לפעולה החוזרת בחבורה. אין נוסחה מהסוג <bdi dir="ltr">d=x(Q)/x(G)</bdi>: חוק החיבור אינו כפל קואורדינטות.</p>
+<p>בבחירה מתאימה של חבורה, שיטות גנריות קלאסיות כמו Pollard rho דורשות סדר גודל של √n פעולות חבורה. לכן סדר קרוב ל־2²⁵⁶ מכוון לכ־128 ביטים של ביטחון קלאסי, ולא ל־256 ביטים של ביטחון. זו הערכת עבודה במסגרת מודל התקפה, לא משפט שאומר שכל תקיפה אפשרית מחויבת לבצע בדיוק 2¹²⁸ צעדים. לפרטי המודל והאלגוריתמים ראו את ספרם של Boneh ו־Shoup. <a class="ref" href="#ch13-ref-boneh-shoup" aria-label="מקור 2">[2]</a></p>
+<p>הנחת הקושי הזאת שונה מעמידות SHA-256 להתנגשויות. גיבוב הוא פעולה על מחרוזות; כאן עוסקים בחבורה ובסקלר נסתר. ייתכנו דמיון במספרי הביטים ושימוש משותף בתוך חתימה, אך שבירה של רכיב אחד אינה מוגדרת כשבירה של האחר. גם האיום הקוונטי שונה, ונקדיש לו פרק בהמשך.</p>
+<p>אם d נבחר ממיליון אפשרויות בלבד בגלל סיסמה חלשה או מחולל פגום, היריב יכול לנסות מיליון מכפלות גם כאשר העקום עצום. גודל המרחב המותר אינו גודל מרחב הבחירה בפועל. כאן חוזרים אל <a href="11-randomness.html">פרק האנטרופיה</a>: איכות הבחירה והגנת הסוד חיוניות לא פחות מהפרמטרים הציבוריים.</p>
+</section><section id="ch13-secp" data-terms="secp256k1"><h2>13.8 הפרמטרים של secp256k1</h2>
+<p><a class="term" data-term="secp256k1" href="../glossary.html#glossary-secp256k1">secp256k1</a> הוא שם של קבוצת פרמטרים מסוימת, ולא שם של חתימה. אפשר להשתמש באותה חבורה עם ECDSA או עם Schnorr. בחירת עקום אינה מגדירה לבדה את הודעת החתימה, את הפקת ה־nonce או את הקידוד. גם NIST P-256 הוא עקום בגודל דומה, אך הוא אינו secp256k1 והמפתחות אינם מתחלפים ביניהם.</p>
+<p>ב־SEC 2 גרסה 2.0 מוגדרים p, ‏a=0, ‏b=7, מחולל G, סדר ראשוני n ו־h=1. לכן המשוואה היא <bdi dir="ltr">y²=x³+7 mod p</bdi>. הפרמטרים שלהלן הם קבועים ציבוריים; שימוש באותו G בידי כל המשתמשים אינו שיתוף של מפתח פרטי. <a class="ref" href="#ch13-ref-sec2-v2" aria-label="מקור 3">[3]</a></p>
+<p>הפרמטרים הפשוטים <span dir="ltr">a=0,b=7</span> מצמצמים את מספר הקבועים שצריך להצדיק, ולעקום יש אנדומורפיזם שאפשר לנצל להאצת חישובי נקודות מסוימים. ספריית libsecp256k1 מתעדת שימוש בו במסלול אימות. ל־P-256 יש פרמטרים אחרים ותהליך בחירה מתועד אחרת; עצם קיומו של seed בבניית פרמטרים אינו הוכחה ל&quot;דלת אחורית&quot;. אין מקור היסטורי אמין שקובע מדוע Satoshi בחר דווקא ב־secp256k1, ולכן שיקולי שקיפות וביצועים הם ניתוח הנדסי בדיעבד, לא ייחוס ודאי למניעיו.<a class="ref" href="#ch13-ref-libsecp256k1" aria-label="מקור 4">[4]</a></p>
+<p>לא כל מערכת משתמשת בעקום הזה. Ed25519 הוא מופע של EdDSA על עקום Edwards מפותל, עם כללי קידוד וחתימה שונים מ־ECDSA. לחבורה המלאה של edwards25519 יש cofactor 8, ולכן תקפות נקודה ובחירת תת־חבורה דורשות זהירות; אי אפשר להעתיק בדיקות מ־secp256k1 ולצפות לאותה משמעות. גם הנוסחאות והממשקים של Ed25519 אינם הופכים אותו ל&quot;אותו Bitcoin עם עקום אחר&quot;.<a class="ref" href="#ch13-ref-rfc8032" aria-label="מקור 5">[5]</a></p>
+<p>משפחה נוספת משתמשת בעקומים התומכים ב־<em>pairing</em>: מיפוי דו־ליניארי מחבורות נקודות לחבורה אחרת, כך שבסימון מופשט <span dir="ltr">e(aP,bQ)=e(P,Q)^(ab)</span>. התכונה מאפשרת, עם כללי אבטחה נוספים, לבדוק איגוד של חתימות BLS ולבנות התחייבויות פולינומיות כגון KZG. Ethereum משתמשת בחתימות מאמתים על BLS12-381; אין בכך לומר שכל חתימת משתמש בעסקת Ethereum היא BLS — היא משתמשת במנגנון אחר. נפתח את הממשק בפרק הקונצנזוס.<a class="ref" href="#ch13-ref-eip8292" aria-label="מקור 6">[6]</a></p>
+<div class="scroll" tabindex="0"><table><thead><tr><th>פרמטר</th><th>ערך ב־hex, אלא אם צוין אחרת</th></tr></thead><tbody>
+<tr><td>p</td><td><code>FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC2F</code></td></tr>
+<tr><td>n</td><td><code>FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141</code></td></tr>
+<tr><td>Gₓ</td><td><code>79BE667EF9DCBBAC55A06295CE870B07029BFCDB2DCE28D959F2815B16F81798</code></td></tr>
+<tr><td>Gᵧ</td><td><code>483ADA7726A3C4655DA4FBFC0E1108A8FD17B448A68554199C47D08FFB10D4B8</code></td></tr>
+<tr><td><bdi dir="ltr">a, b, h</bdi></td><td>0, 7, 1 בעשרוני</td></tr>
+</tbody></table></div>
+<p>אפשר לבדוק ש־<bdi dir="ltr">p=2²⁵⁶−2³²−977</bdi>. כל קואורדינטה נכנסת ב־32 בתים, אך לא כל רצף בן 32 בתים הוא קואורדינטה מותרת: הערך חייב להיות קטן מ־p. בדומה לכך, סקלר פרטי בן 32 בתים חייב להיות לפחות 1 וקטן מ־n. יש אפוא שלושה גבולות שונים: אורך הבתים, טווח השדה וטווח הסקלרים.</p>
+<p>הערך h=1 אומר שבמקרה הזה כל נקודה לא־אפסית על העקום שייכת לחבורה מסדר n. אין בכך הרשאה לדלג על בדיקת המשוואה או על דחיית O. הנתונים המגיעים מהרשת הם בתים לא־מהימנים. יש לפרש אותם ורק אז להשתמש בהנחות האלגבריות.</p>
+</section><section id="ch13-encoding" data-terms="compressed-public-key"><h2>13.9 מקואורדינטות לבתים: מפתח דחוס</h2>
+<p>אחרי חישוב Q צריך לשלוח או לשמור אותה. קידוד SEC לא־דחוס של נקודת secp256k1 הוא בית 04, אחריו 32 בתי x ואז 32 בתי y, בסך הכול 65 בתים. כל קואורדינטה מקודדת ב־big-endian עם אפסים מובילים לפי הצורך. הבית 04 הוא תג פורמט; הוא אינו חלק מ־x.</p>
+<p><a class="term" data-term="compressed-public-key" href="../glossary.html#glossary-compressed-public-key">מפתח ציבורי דחוס</a> חוסך את רוב קואורדינטת y. המשוואה קובעת <bdi dir="ltr">y²=x³+7</bdi>, ולכן עבור x מתאים יש שתי אפשרויות, y ו־p−y. מאחר ש־p אי־זוגי, אחת זוגית והשנייה אי־זוגית. שומרים בית 02 עבור y זוגי או 03 עבור y אי־זוגי, ואחריו x בן 32 בתים. זהו קידוד בן 33 בתים שממנו משחזרים את הנקודה המלאה.</p>
+<p>למחולל G יש y זוגי, ולכן קידודו מתחיל ב־02 ואחריו ערך Gₓ מהטבלה. אין כאן דחיסה כללית של מידע אקראי: מנצלים קשר מתמטי ידוע בין שני רכיבי הנקודה. היפוך בית הקידומת מ־02 ל־03 נותן את −G, לא נקודה מקרית ולא שינוי באורך המפתח.</p>
+<p>ב־secp256k1 מתקיים <bdi dir="ltr">p mod 4=3</bdi>. לכן אפשר למצוא מועמד לשורש של <bdi dir="ltr">c=x³+7 mod p</bdi> באמצעות <bdi dir="ltr">y=c^((p+1)/4) mod p</bdi>. יש לבדוק לאחר מכן ש־<bdi dir="ltr">y²=c mod p</bdi>; לא לכל c יש שורש. אם הבדיקה עוברת, בוחרים בין y לבין p−y לפי הזוגיות המבוקשת. דילוג על בדיקת השורש עלול לקבל רצף בתים שאינו מייצג נקודה.</p>
+<p>ב־<a href="14-ecdsa-schnorr.html">פרק החתימות הבא</a> נכיר קידוד x-only בן 32 בתים שבוחר תמיד את y הזוגי לפי כלל הפרוטוקול. הוא אינו זהה לפורמט הדחוס: הוא מטפל בעמימות באמצעות נורמליזציה של המפתח והחתימה. אי אפשר להסיר בית מכל פרוטוקול בלי לבדוק מה המשמעות החדשה של הנקודה.</p>
+</section><section id="ch13-validation" data-terms=""><h2>13.10 גבול האמון של מפענח המפתחות</h2>
+<p>מפענח מקבל מערך בתים, לא הבטחה שהשולח ביצע KeyGen. סדר הבדיקות שלנו הוא: טיפוס ואורך; קידומת מותרת; תחום x; קיום שורש; התאמת זוגיות; נקודה תקינה ולא O; השתייכות לחבורה המתאימה. כל דחייה צריכה להיות התנהגות צפויה של הממשק ולא קריסה לא־מטופלת.</p>
+<p>למה לדחות x≥p במקום לצמצם אותו? כי הפרוטוקול מבקש ייצוג קנוני. אם נקבל גם x וגם x+p, ייתכנו שני קידודים לאותו אובייקט. מערכת אחת עשויה לגבב את הבתים המקוריים ואחרת את הקואורדינטה המצומצמת. אפשר לקבל אי־הסכמה על מזהים, מטמונים או חתימות גם כאשר שתי המערכות &quot;מבינות&quot; אותה נקודה.</p>
+<p>גם קואורדינטות פנימיות דורשות טיפוסים מדויקים. ב־Python הערכים True ו־False מתנהגים בחלק מהפעולות כמו 1 ו־0; במעבדה נדחה אותם במפורש כקואורדינטות. בממשק בינרי הבעיה נראית אחרת, אך העיקרון זהה: טיפוס נוח לשפה אינו בהכרח טיפוס חוקי לפרוטוקול.</p>
+<p>בדיקת סדר אינה תחליף לבדיקת השתייכות לעקום. נוסחאות המופעלות על קלט שלא אומת עלולות להיכנס למבנה מתמטי אחר. במערכות שבהן הסוד מוכפל בנקודות שיריב מספק, קבלה של קבוצות קטנות או עקומים שגויים יכולה לגרום לדליפת סוד. בפרק זה אין ממשק כזה, אך זו סיבה להבין את הבדיקות לפני שמסירים אותן לשם ביצועים.</p>
+<p>גם לאחר פענוח נכון עדיין לא הוכחנו למי שייך המפתח. הנקודה Q יכולה להיות מפתח תקין של תוקף. אימות מתמטי, קישור לזהות וקישור להרשאה הם שלוש בדיקות שונות. המערכת שתשתמש במפתח תצטרך להגדיר את השתיים האחרונות.</p>
+</section><section id="ch13-code" data-terms=""><h2>13.11 מעבדה: עקום קטן ועקום אמיתי באותו ממשק</h2>
+<p>הקובץ הבא מגדיר טיפוס Curve, חיבור, כפל בסקלר וקידוד דחוס. הקבוע TOY מאפשר לבדוק כל נקודה וכל שלישיית נקודות; הקבוע SECP256K1 מאפשר להצליב פרמטרים וקידודים אמיתיים. זהו קוד מקורי לספר. אין בו מחולל מפתחות, אחסון סודות או הבטחת זמן קבוע.</p>
+<figure class="code-block"><div class="code-header"><span>elliptic_curve.py</span><button type="button" data-copy aria-label="העתקת הקוד">להעתיק</button></div><pre><code class="language-python"><span class="tok-string">&quot;&quot;&quot;Affine educational arithmetic for two fixed prime-field curves. Variable time.&quot;&quot;&quot;</span>
+<span class="tok-keyword">from</span> dataclasses <span class="tok-keyword">import</span> dataclass
+
+
+@dataclass(frozen=<span class="tok-keyword">True</span>)
+<span class="tok-keyword">class</span> Curve:
+    <span class="tok-comment"># Parameters are trusted constants, not arbitrary untrusted curve input.</span>
+    p: int
+    a: int
+    b: int
+    n: int
+    g: tuple
+
+    <span class="tok-keyword">def</span> contains(self, point):
+        <span class="tok-keyword">if</span> point <span class="tok-keyword">is</span> <span class="tok-keyword">None</span>:  <span class="tok-comment"># point at infinity, not the pair (0, 0)</span>
+            <span class="tok-keyword">return</span> <span class="tok-keyword">True</span>
+        <span class="tok-keyword">if</span> type(point) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> tuple <span class="tok-keyword">or</span> len(point) != <span class="tok-number">2</span>:
+            <span class="tok-keyword">return</span> <span class="tok-keyword">False</span>
+        x, y = point
+        <span class="tok-keyword">return</span> (type(x) <span class="tok-keyword">is</span> int <span class="tok-keyword">and</span> type(y) <span class="tok-keyword">is</span> int <span class="tok-keyword">and</span> <span class="tok-number">0</span> &lt;= x &lt; self.p
+                <span class="tok-keyword">and</span> <span class="tok-number">0</span> &lt;= y &lt; self.p
+                <span class="tok-keyword">and</span> (y*y - x*x*x - self.a*x - self.b) % self.p == <span class="tok-number">0</span>)
+
+    <span class="tok-keyword">def</span> neg(self, point):
+        <span class="tok-keyword">if</span> <span class="tok-keyword">not</span> self.contains(point):
+            <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;invalid point&quot;</span>)
+        <span class="tok-keyword">return</span> <span class="tok-keyword">None</span> <span class="tok-keyword">if</span> point <span class="tok-keyword">is</span> <span class="tok-keyword">None</span> <span class="tok-keyword">else</span> (point[<span class="tok-number">0</span>], -point[<span class="tok-number">1</span>] % self.p)
+
+    <span class="tok-keyword">def</span> add(self, left, right):
+        <span class="tok-keyword">if</span> <span class="tok-keyword">not</span> self.contains(left) <span class="tok-keyword">or</span> <span class="tok-keyword">not</span> self.contains(right):
+            <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;invalid point&quot;</span>)
+        <span class="tok-keyword">if</span> left <span class="tok-keyword">is</span> <span class="tok-keyword">None</span>:
+            <span class="tok-keyword">return</span> right
+        <span class="tok-keyword">if</span> right <span class="tok-keyword">is</span> <span class="tok-keyword">None</span>:
+            <span class="tok-keyword">return</span> left
+        x1, y1 = left
+        x2, y2 = right
+        <span class="tok-keyword">if</span> x1 == x2 <span class="tok-keyword">and</span> (y1 + y2) % self.p == <span class="tok-number">0</span>:
+            <span class="tok-keyword">return</span> <span class="tok-keyword">None</span>  <span class="tok-comment"># inverse pair, including doubling a point with y=0</span>
+        <span class="tok-keyword">if</span> left == right:
+            slope = (<span class="tok-number">3</span>*x1*x1 + self.a) * pow(<span class="tok-number">2</span>*y1, -<span class="tok-number">1</span>, self.p) % self.p
+        <span class="tok-keyword">else</span>:
+            slope = (y2-y1) * pow((x2-x1) % self.p, -<span class="tok-number">1</span>, self.p) % self.p
+        x3 = (slope*slope-x1-x2) % self.p
+        <span class="tok-keyword">return</span> x3, (slope*(x1-x3)-y1) % self.p
+
+    <span class="tok-keyword">def</span> mul(self, scalar, point):
+        <span class="tok-keyword">if</span> type(scalar) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> int <span class="tok-keyword">or</span> <span class="tok-keyword">not</span> self.contains(point):
+            <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;integer scalar and valid point required&quot;</span>)
+        <span class="tok-keyword">if</span> scalar &lt; <span class="tok-number">0</span>:
+            <span class="tok-keyword">return</span> self.mul(-scalar, self.neg(point))
+        result = <span class="tok-keyword">None</span>
+        <span class="tok-keyword">while</span> scalar:
+            <span class="tok-keyword">if</span> scalar &amp; <span class="tok-number">1</span>:
+                result = self.add(result, point)
+            point = self.add(point, point)
+            scalar &gt;&gt;= <span class="tok-number">1</span>
+        <span class="tok-comment"># Do not reduce scalar modulo n here: n*P must be a meaningful check.</span>
+        <span class="tok-keyword">return</span> result
+
+    <span class="tok-keyword">def</span> valid_public_key(self, point):
+        <span class="tok-keyword">return</span> point <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> <span class="tok-keyword">None</span> <span class="tok-keyword">and</span> self.contains(point) <span class="tok-keyword">and</span> self.mul(self.n, point) <span class="tok-keyword">is</span> <span class="tok-keyword">None</span>
+
+
+TOY = Curve(<span class="tok-number">17</span>, <span class="tok-number">2</span>, <span class="tok-number">2</span>, <span class="tok-number">19</span>, (<span class="tok-number">5</span>, <span class="tok-number">1</span>))
+SECP256K1 = Curve(
+    <span class="tok-number">0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc2f</span>,
+    <span class="tok-number">0</span>, <span class="tok-number">7</span>,
+    <span class="tok-number">0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141</span>,
+    (<span class="tok-number">0x79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798</span>,
+     <span class="tok-number">0x483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8</span>))
+
+
+<span class="tok-keyword">def</span> encode_compressed(point):
+    <span class="tok-keyword">if</span> <span class="tok-keyword">not</span> SECP256K1.valid_public_key(point):
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;invalid secp256k1 public key&quot;</span>)
+    x, y = point
+    <span class="tok-keyword">return</span> bytes([<span class="tok-number">2</span> + (y &amp; <span class="tok-number">1</span>)]) + x.to_bytes(<span class="tok-number">32</span>, <span class="tok-string">&quot;big&quot;</span>)
+
+
+<span class="tok-keyword">def</span> decode_compressed(data):
+    <span class="tok-keyword">if</span> type(data) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> bytes <span class="tok-keyword">or</span> len(data) != <span class="tok-number">33</span> <span class="tok-keyword">or</span> data[<span class="tok-number">0</span>] <span class="tok-keyword">not</span> <span class="tok-keyword">in</span> (<span class="tok-number">2</span>, <span class="tok-number">3</span>):
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;expected 33-byte compressed point&quot;</span>)
+    curve = SECP256K1
+    x = int.from_bytes(data[<span class="tok-number">1</span>:], <span class="tok-string">&quot;big&quot;</span>)
+    <span class="tok-keyword">if</span> x &gt;= curve.p:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;noncanonical x&quot;</span>)
+    rhs = (x*x*x + <span class="tok-number">7</span>) % curve.p
+    y = pow(rhs, (curve.p + <span class="tok-number">1</span>)//<span class="tok-number">4</span>, curve.p)  <span class="tok-comment"># valid shortcut because p % 4 == 3</span>
+    <span class="tok-keyword">if</span> y*y % curve.p != rhs:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;x has no curve point&quot;</span>)
+    <span class="tok-keyword">if</span> y &amp; <span class="tok-number">1</span> != data[<span class="tok-number">0</span>] &amp; <span class="tok-number">1</span>:
+        y = (-y) % curve.p
+    point = (x, y)
+    <span class="tok-keyword">if</span> <span class="tok-keyword">not</span> curve.valid_public_key(point):
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;invalid public key&quot;</span>)
+    <span class="tok-keyword">return</span> point
+
+
+<span class="tok-keyword">if</span> __name__ == <span class="tok-string">&quot;__main__&quot;</span>:
+    <span class="tok-keyword">for</span> k <span class="tok-keyword">in</span> (<span class="tok-number">1</span>, <span class="tok-number">2</span>, <span class="tok-number">3</span>, <span class="tok-number">7</span>, <span class="tok-number">19</span>):
+        print(<span class="tok-string">f&quot;{k}G =&quot;</span>, TOY.mul(k, TOY.g))
+    encoded = encode_compressed(SECP256K1.g)
+    print(<span class="tok-string">&quot;Compressed G:&quot;</span>, encoded.hex())
+    print(<span class="tok-string">&quot;Decoded correctly:&quot;</span>, decode_compressed(encoded) == SECP256K1.g)
+</code></pre></figure><p class="code-caption">דוגמה 13.1. קוד מקורי לספר · מקור: <bdi dir="ltr">examples/python/elliptic_curve.py</bdi></p>
+<p>הפונקציה contains בודקת את תחום הקואורדינטות לפני המשוואה. add מפרידה בין מקרי הקצה לנוסחה הכללית. mul משתמשת באותה add ולכן קל לעקוב אחר התלות: הקידוד תלוי באימות נקודה, האימות תלוי בכפל, והכפל תלוי בחיבור. פרמטרי Curve נחשבים קבועים מהימנים; הבנאי אינו מוכיח ש־p או n ראשוניים.</p>
+<p>הרצת הקובץ מדפיסה <bdi dir="ltr">1G=(5,1)</bdi>, ‏<bdi dir="ltr">2G=(6,3)</bdi>, ‏<bdi dir="ltr">3G=(10,6)</bdi>, ‏<bdi dir="ltr">7G=(0,6)</bdi> ו־<bdi dir="ltr">19G=None</bdi>. לאחר מכן היא מציגה את קידוד G האמיתי ובודקת שהפענוח מחזיר אותה נקודה. כל אלה ערכים ציבוריים או סודות צעצוע ידועים, ולכן אין בדוגמה מפתח שאפשר להשתמש בו בבטחה לכסף.</p>
+<p>הבדיקות מונות את כל נקודות TOY ובודקות סגירות, חילופיות וקיבוציות בכל השלישיות. הן מאמתות גם את 2G של secp256k1, את nG ואת שינוי הזוגיות בקידוד. חבילת קלטים פסולים מכסה קידומת שגויה, אורך שגוי, קואורדינטה מחוץ לטווח ו־x שאין לו נקודה. בדיקת קיבוציות מלאה בעקום הקטן היא כלי לבדיקת המימוש; היא אינה הוכחה מתמטית לכל העקומים.</p>
+</section><section id="ch13-engineering" data-terms=""><h2>13.12 מה ספריית ייצור עושה אחרת</h2>
+<p>המימוש משתמש בקואורדינטות אפיניות: כל נקודה מיוצגת ישירות ב־x,y, ורוב פעולות החיבור דורשות הופכי מודולרי. במימושים מהירים משתמשים לעיתים בקואורדינטות פרויקטיביות, למשל ייצוג Jacobian שבו שלשה X,Y,Z מתארת <bdi dir="ltr">x=X/Z²</bdi> ו־<bdi dir="ltr">y=Y/Z³</bdi>. כך אפשר לדחות חישובי הופכי, במחיר נוסחאות נוספות ומקרי קצה.</p>
+<p>הייצוג הפנימי אינו פורמט הרשת. מספר שלשות יכולות לייצג אותה נקודה אפינית, והספרייה צריכה לנרמל כראוי בעת קידוד והשוואה. אין להסיק מגודל מבנה C בזיכרון מהו מספר הבתים של המפתח הציבורי בפרוטוקול. גם padding של מבנה, סדר בתים וסימן של שלם אינם חלק אוטומטי מהקידוד.</p>
+<p>ספריית secp256k1 של Bitcoin Core נכתבת ב־C ומתמקדת בפעולות על העקום הזה. המאגר מתאר הגנות מפני דליפת תזמון בפעולות הרלוונטיות לסודות וכולל בדיקות נרחבות. זהו יעד להמשך קריאת קוד, אך עצם השימוש בספרייה אינו פותר יצירת אנטרופיה, אימות ההודעה על המסך או אבטחת המחשב שסביבה. <a class="ref" href="#ch13-ref-libsecp256k1" aria-label="מקור 4">[4]</a></p>
+<p>אין להעביר את אלגוריתם Python אחד־לאחד ל־C ולהכריז שהוא בטוח. שגיאת גלישה, גישה לזיכרון תלויה בסוד או אופטימיזציה של מהדר עלולות לשנות את מודל האיום. גם ספריית חשבון שלמים כללית יכולה להיות נכונה מתמטית בלי להתאים לעיבוד סודות. בפרויקט לימודי מטרתנו לחשוף את האלגוריתם; במערכת אמיתית נדרש רכיב קריפטוגרפי ייעודי וביקורת של האינטגרציה.</p>
+</section><section id="ch13-review" data-terms=""><h2>13.13 תרגילים, תשובות וטעויות נפוצות</h2>
+<ol><li>חשבו את −(6,3) בעקום המעבדה ובדקו שהיא על העקום.</li><li>מדוע <bdi dir="ltr">38G=O</bdi>, ואילו אין סיבה ש־<bdi dir="ltr">34G=O</bdi>?</li><li>הסבירו כיצד אפשר לחשב 1000G באמצעות המספר 12 במעבדה, ומדוע אין להכניס את הצמצום הזה לבדיקת סדר כללית.</li><li>מה חסר בבדיקה שמקבלת כל מחרוזת באורך 33 המתחילה ב־02?</li><li>האם דחיסת מפתח הופכת אותו למוצפן? האם ידיעת y נחשבת סוד?</li></ol>
+<details><summary>פתרונות והסבר</summary><p>הנקודה הנגדית היא (6,14), כי <bdi dir="ltr">17−3=14</bdi>. הריבועים של 3 ושל 14 שווים מודולו 17. ‏38 הוא כפולה של 19 ולכן <bdi dir="ltr">38G=O</bdi>; ‏<bdi dir="ltr">34≡15 mod 19</bdi> ולכן <bdi dir="ltr">34G=15G</bdi>, שהיא נקודה שאינה O. ‏<bdi dir="ltr">1000≡12 mod 19</bdi>, כך שהצמצום תקף עבור G שסדרה ידוע. בבדיקת סדר של נקודה זרה אסור להניח מראש שהצמצום הזה חוקי.</p><p>מפענח 33 הבתים עדיין צריך לבדוק x&lt;p וקיום נקודה, ולפרש נכון את הזוגיות. קידוד אינו הצפנה: אפשר לשחזר את y ללא סוד. מה שאמור להיות קשה הוא שחזור הסקלר d מן הנקודה Q, לא שחזור קואורדינטה שהמשוואה כבר קובעת.</p></details>
+<p>טעות נפוצה נוספת היא לומר &quot;כפל מפתחות&quot; בלי לציין טיפוסים. חיבור שתי נקודות ציבוריות, כפל סקלר בנקודה וכפל שני סקלרים הן פעולות שונות. סימון מפורש של הקלטים מונע שגיאות רבות עוד לפני הרצת הקוד. בפרק הבא נשתמש בדיוק בהבחנה הזאת כדי להסביר מדוע משוואת אימות חתימה מצליחה.</p>
+<p>להעמקה: SEC 1 לתיאור הפעולות וקידוד נקודות; SEC 2 לפרמטרים; Boneh–Shoup להנחות החישוביות; ומאגר libsecp256k1 להנדסת מימוש. קריאת מקור צריכה להתחיל בשאלה מוגדרת, למשל היכן דוחים x שאינו קנוני, ולא בניסיון להבין את כל האופטימיזציות בבת אחת.</p>
+</section><section id="ch13-sources" data-terms=""><h2>מקורות והעמקה</h2><p>סקירת המקורות לפרק תועדה ב־18.10.2026; תאריך בדיקה מאוחר יותר מופיע ליד מקור שנוסף לאחר מכן. ההפניות תומכות בטענות הסמוכות להן; קטעי קוד חיצוניים מסומנים ומיוחסים בנפרד. יתר הדוגמאות, התרשימים והתרגילים מקוריים. אין בפרק נתוני שוק חיים.</p><ol><li id="ch13-ref-sec1-v2"><a dir="auto" href="https://www.secg.org/sec1-v2.pdf" rel="noreferrer">Standards for Efficient Cryptography 1 (SEC 1): Elliptic Curve Cryptography</a><span class="source-note">Certicom Research · 2009-05-21 · Version 2.0 · נבדק: 2026-10-18</span><span class="source-note">סעיפים 2.2, 2.3, 3.2 ו־4.1: חבורות, קידוד, אימות מפתחות ו־ECDSA. תאריך וגרסה לפי עמוד השער; דוגמאות המעבדה מקוריות.</span></li><li id="ch13-ref-boneh-shoup"><a dir="auto" href="https://toc.cryptobook.us/book.pdf" rel="noreferrer">A Graduate Course in Applied Cryptography, Version 0.6</a><span class="source-note">Dan Boneh &amp; Victor Shoup · 2023-01 · נבדק: 2026-10-18</span><span class="source-note">הפניה להעמקה בהגדרות וניסויי אבטחה, בעיקר פרקים 2, 5 ו־9. נבדקו המבוא וסעיפים ממוקדים; לא כל 1,130 העמודים. בפרק 10 משמש גם כמקור להעמקה במטרות גיבוב.</span></li><li id="ch13-ref-sec2-v2"><a dir="auto" href="https://www.secg.org/sec2-v2.pdf" rel="noreferrer">Standards for Efficient Cryptography 2 (SEC 2): Recommended Elliptic Curve Domain Parameters</a><span class="source-note">Certicom Research · 2010-01-27 · Version 2.0 · נבדק: 2026-10-18</span><span class="source-note">סעיף 2.4.1: פרמטרי secp256k1. הגרסה לפי עמוד השער; בכותרות הפנימיות נותר הכיתוב Draft.</span></li><li id="ch13-ref-libsecp256k1"><a dir="auto" href="https://github.com/bitcoin-core/secp256k1" rel="noreferrer">libsecp256k1: Optimized C library for EC operations</a><span class="source-note">Bitcoin Core contributors · Repository README as accessed 2026-10-18 · נבדק: 2026-10-18</span><span class="source-note">נבדקו תיאור הספרייה ותחומי ההגנה. לא נטענת ביקורת קוד מלאה או גרסת release מסוימת; הקוד בספר מקורי ולימודי.</span></li><li id="ch13-ref-rfc8032"><a dir="auto" href="https://www.rfc-editor.org/rfc/rfc8032" rel="noreferrer">RFC 8032: Edwards-Curve Digital Signature Algorithm (EdDSA)</a><span class="source-note">Simon Josefsson &amp; Ilari Liusvaara · 2017-01 · נבדק: 2026-10-18</span><span class="source-note">נבדקה הבחנת מצבי prehash והקשר, וסעיפי 8.3–8.6. לא משמש ללימוד משוואות EdDSA לפני פרק העקומים.</span></li><li id="ch13-ref-eip8292"><a dir="auto" href="https://eips.ethereum.org/EIPS/eip-8292" rel="noreferrer">EIP-8292: Post-Quantum Attestation Aggregators</a><span class="source-note">Ethereum Improvement Proposals · 2026 · נבדק: 2026-10-30</span><span class="source-note">טיוטה בלבד; משמשת לתיאור תכונת האיגוד של BLS, לא כאילו השינוי כבר הופעל.</span></li></ol></section></div><aside class="rail"><details open><summary>בפרק הזה</summary><ol><li><a href="#ch13-purpose">13.1 מממשק חתימה לפעולה שאפשר לחשב</a></li><li><a href="#ch13-field">13.2 השדה והמשוואה</a></li><li><a href="#ch13-infinity">13.3 נקודת האינסוף והנקודה הנגדית</a></li><li><a href="#ch13-add">13.4 חוק חיבור הנקודות</a></li><li><a href="#ch13-multiply">13.5 כפל בסקלר: מהרבה חיבורים למספר קטן של צעדים</a></li><li><a href="#ch13-order">13.6 מחולל, סדר ותת־חבורה</a></li><li><a href="#ch13-secret">13.7 המפתח הפרטי והבעיה ההפוכה</a></li><li><a href="#ch13-secp">13.8 הפרמטרים של secp256k1</a></li><li><a href="#ch13-encoding">13.9 מקואורדינטות לבתים: מפתח דחוס</a></li><li><a href="#ch13-validation">13.10 גבול האמון של מפענח המפתחות</a></li><li><a href="#ch13-code">13.11 מעבדה: עקום קטן ועקום אמיתי באותו ממשק</a></li><li><a href="#ch13-engineering">13.12 מה ספריית ייצור עושה אחרת</a></li><li><a href="#ch13-review">13.13 תרגילים, תשובות וטעויות נפוצות</a></li><li><a href="#ch13-sources">מקורות והעמקה</a></li></ol></details><div class="notes live"></div></aside></div><footer class="cfoot"><button class="done" data-complete="13" aria-pressed="false">לסמן שקראתי</button><a class="next" href="14-ecdsa-schnorr.html"><small>הפרק הבא</small>ECDSA ו־Schnorr</a><a class="prev" href="12-signatures.html">הפרק הקודם: מפתחות וחתימות דיגיטליות</a></footer></article><script type="application/json" id="terms">{"elliptic-curve": {"h": "עקום אליפטי", "e": "Elliptic curve", "d": "קבוצת נקודות המקיימות משוואה מעל שדה, יחד עם נקודת יחידה וחוק חיבור."}, "point-at-infinity": {"h": "נקודת האינסוף", "e": "Point at infinity", "d": "איבר היחידה O בחבורת הנקודות; אינו זוג הקואורדינטות (0,0)."}, "point-addition": {"h": "חיבור נקודות", "e": "Point addition", "d": "חוק החבורה שממפה שתי נקודות לנקודה; אינו חיבור רכיב־רכיב."}, "scalar-multiplication": {"h": "כפל בסקלר", "e": "Scalar multiplication", "d": "הפעלה חוזרת של חיבור נקודה, כגון Q=dG; התוצאה נקודה."}, "point-order": {"h": "סדר נקודה", "e": "Point order", "d": "המספר החיובי הקטן ביותר n שעבורו nG=O."}, "cofactor": {"h": "גורם משלים לסדר", "e": "Cofactor", "d": "היחס בין מספר כל נקודות העקום לבין סדר תת־החבורה שנבחרה."}, "ecdlp": {"h": "בעיית הלוגריתם הדיסקרטי בעקום", "e": "Elliptic curve discrete logarithm problem", "d": "מציאת d מתוך G והנקודה Q=dG בחבורה נתונה."}, "secp256k1": {"h": "עקום secp256k1", "e": "secp256k1", "d": "קבוצת פרמטרים על שדה ראשוני עם המשוואה y²=x³+7, המשמשת בין היתר ב־Bitcoin."}, "compressed-public-key": {"h": "מפתח ציבורי דחוס", "e": "Compressed public key", "d": "קידוד נקודה באמצעות x וביט לבחירת y; ב־SEC עבור secp256k1 אורכו 33 בתים."}}</script></main>
+<dialog id="menu" aria-label="כל הפרקים"></dialog>
+<dialog id="search" aria-label="חיפוש"><form method="dialog"><label class="sr" for="q">חיפוש בספר</label><input id="q" type="search" placeholder="מושג, ביטוי או שם" autocomplete="off"><button>סגירה</button></form><div class="hits" aria-live="polite"></div></dialog>
+<div class="toast" role="status"></div><div class="pop" hidden></div><script src="../assets/chapters.js" defer></script><script src="../assets/app.js" defer></script></body></html>

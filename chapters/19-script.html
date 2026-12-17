@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl" data-root="../"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Script, כתובות ותנאי הוצאה | הנדסת מערכות קריפטו</title><meta name="description" content="מבתים לתנאי הוצאה: נעקוב אחר מחסנית Script, נפענח כתובות ונבחין בין מסלולי P2PKH, SegWit ו־Taproot."><meta property="og:title" content="Script, כתובות ותנאי הוצאה | הנדסת מערכות קריפטו"><meta property="og:description" content="מבתים לתנאי הוצאה: נעקוב אחר מחסנית Script, נפענח כתובות ונבחין בין מסלולי P2PKH, SegWit ו־Taproot."><meta name="theme-color" content="#1a1846"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%231a1846' d='M0 0h32v32H0z'/%3E%3Cpath fill='%238f9bff' d='M5 5h6v6H5zM21 5h6v6h-6zM13 13h6v6h-6zM5 21h6v6H5z'/%3E%3Cpath fill='%23ffd23f' d='M13 5h6v6h-6zM21 21h6v6h-6z'/%3E%3C/svg%3E"><link rel="stylesheet" href="../assets/style.css">
+<script>try{if(localStorage.getItem('ce:sheet')==='dark')document.documentElement.dataset.sheet='dark'}catch(e){}</script></head>
+<body data-view="chapter"><a class="skip" href="#main">דילוג לתוכן</a>
+<header class="top"><a class="brand" href="../index.html">הנדסת מערכות קריפטו</a><span class="now"></span><nav><a href="../glossary.html">מילון</a><button data-open="menu">כל הפרקים</button><button data-open="search" aria-keyshortcuts="Control+K Meta+K">חיפוש</button></nav><div class="progress"></div></header>
+<main id="main"><article id="chapter" data-chapter="19"><header class="chead"><p class="part">פרק 19, Bitcoin ברמת הפרוטוקול</p><h1>Script, כתובות ותנאי הוצאה</h1><p class="lead">מבתים לתנאי הוצאה: נעקוב אחר מחסנית Script, נפענח כתובות ונבחין בין מסלולי P2PKH, SegWit ו־Taproot.</p>
+<div class="brief"><div><h2>בסיום הפרק תוכלו</h2><ul><li>לעקוב אחרי מחסנית P2PKH ולזהות את גבול בדיקת החתימה.</li><li>להמיר כתובות לבתי פלט ולזהות checksum שאינו מוכיח זהות.</li><li>להבחין בין P2SH, witness ו־Taproot ובין מדיניות מפתחות למדיניות זמן.</li></ul></div><div><h2>לפני שמתחילים</h2><p><a href="12-signatures.html">12. מפתחות וחתימות דיגיטליות</a><a href="13-elliptic-curves.html">13. עקומים אליפטיים ו־secp256k1</a><a href="14-ecdsa-schnorr.html">14. ECDSA ו־Schnorr</a><a href="18-transactions.html">18. עסקאות ו־UTXO</a></p><p class="facts">18 דקות קריאה. טיוטה ערוכה, מהדורה 0.1. סקירת מקורות: 18.10.2026.</p></div></div></header><div class="body"><div class="txt sheet"><section id="ch19-condition" data-terms="bitcoin-script"><h2>19.1 פלט הוא סכום עם תנאי הוצאה</h2>
+<p>בפרק הקודם פירקנו פלט לשני רכיבים: מספר של satoshis וסדרת בתים בשם scriptPubKey. עכשיו ניתן לבתים משמעות. <a class="term" data-term="bitcoin-script" href="../glossary.html#glossary-bitcoin-script">Script</a> היא שפת הוראות שבאמצעותה Bitcoin מגדיר ובודק תנאי הוצאה. פלט אינו מכיל שדה כללי בשם &quot;בעלים&quot;. כדי לצרוך אותו, עסקה צריכה לספק נתונים שמקיימים את התנאי הרלוונטי, בתוך הקשר העסקה וכללי הפרוטוקול.</p>
+<p>דמיינו כספת שהוראות פתיחתה רשומות על דלתה. ההוראות יכולות לדרוש הוכחת שליטה במפתח, שתי הוכחות מתוך שלוש, או הוכחה בצירוף מגבלת זמן. האנלוגיה שימושית רק עד גבול מסוים: אין כאן כספת פיזית, והמפתח הפרטי אינו נשלח אל הצומת. הצומת מקבל חתימה ונתונים ציבוריים, ומחשב אם ההרשאה תקפה. הוא אינו מזהה אדם לפי תעודה ואינו שואל את יוצר הפלט אם הוא עדיין מסכים לתשלום.</p>
+<p>חשוב להפריד בין תנאי שמוצמד לפלט בעת יצירתו לבין הבחירות שהמוציא עושה מאוחר יותר. אם התנאי הוא חתימה של מפתח מסוים, המוציא אינו רשאי להחליף אותו בתנאי נוח יותר. לעומת זאת, הוא בוחר את העסקה שעליה הוא מבקש לחתום. מנגנון החתימה מחבר את ההרשאה אל שדות העסקה. את החיבור המדויק, Sighash, נפרק בפרק הבא.</p>
+<p>גם תנאי הוצאה שהתקיים אינו מספיק לבדו: הפלט צריך להתקיים, להיות לא־מבוזבז, לעמוד במגבלות הבשלה וזמן, והעסקה צריכה לשמור על כללי הסכומים. Script הוא רכיב באימות, לא תחליף למצב UTXO.</p>
+</section><section id="ch19-stack" data-terms="stack-machine opcode"><h2>19.2 מכונת מחסנית: נתונים והוראות</h2>
+<p><a class="term" data-term="stack-machine" href="../glossary.html#glossary-stack-machine">מכונת מחסנית</a> שומרת סדרה של פריטים שבה הפעולה הבאה ניגשת בדרך כלל לפריטים העליונים. נסמן מחסנית משמאל לימין, כאשר הפריט הימני הוא העליון. הפעולה PUSH(x) מוסיפה את x; הפעולה DUP משכפלת את הפריט העליון; פעולת השוואה מוציאה שני פריטים ומשווה ביניהם. המחסנית של Script מכילה מחרוזות בתים. מספרים וערכי אמת הם פירושים של אותן מחרוזות לפי ההוראה, לא טיפוסים של שפת תכנות כללית.</p>
+<p><a class="term" data-term="opcode" href="../glossary.html#glossary-opcode">Opcode</a> הוא בית שמייצג הוראה. לדוגמה, 0x76 מציין OP_DUP ו־0xa9 מציין OP_HASH160. לעומת זאת, בית שערכו בין 1 ל־75 יכול לציין דחיפה ישירה של אותו מספר בתים שמופיעים אחריו. כך 0x14 פירושו במקרה הזה &quot;קרא ודחוף את 20 הבתים הבאים&quot;, ולא &quot;דחוף את המספר עשרים&quot;. יש גם הוראות דחיפה עם שדה אורך מפורש; אין לבלבל אותן עם CompactSize שעוטף את הסקריפט בסריאליזציה של העסקה.</p>
+<p>שלוש שכבות קידוד עשויות להופיע זו בתוך זו: אורך שדה הסקריפט בעסקה, הוראות דחיפה בתוך הסקריפט, והבתים המייצגים מספר או חתימה בתוך פריט שנדחף. שגיאה באחת השכבות משנה את הדרך שבה הבאה נקראת. זהו אותו עיקרון של מסגור שלמדנו ברשתות, אך כאן שגיאת פירוש יכולה לשנות הרשאה.</p>
+<p>Script אינו קורא HTTP, אינו שואל את שעון מערכת ההפעלה מה מצב הבורסה ואינו מפעיל לולאה בלתי מוגבלת. כל צומת צריך לקבל אותה תוצאה מהנתונים ומההקשר הרלוונטי. הגבלות על משאבים והוראות מסייעות להפוך את עלות האימות לצפויה. הן גם מצמצמות את סוגי התוכניות שנוח לבטא. הגבלות מדויקות תלויות בגרסת Script; אין מספר יחיד של &quot;מגבלת Script&quot; שמתאר את כל הגרסאות.</p>
+<p><strong>מבט בקוד המקור.</strong> בענף <code>OP_CHECKSIG</code> של Bitcoin Core v30.0, שני איברי מחסנית נשלפים כהפניות לחתימה ולמפתח הציבורי, ולאחר מכן נקרא <code>EvalChecksig</code>. הקטע מציג נקודת חיבור בין מכונת המחסנית לבדיקת החתימה; הוא אינו כולל את כל בדיקות הגרסה והדגלים שבתוך הפונקציה. <a class="ref" href="#ch19-ref-core30-interpreter" aria-label="מקור 1">[1]</a></p>
+<figure class="code-block source-excerpt"><div class="code-header"><span>Bitcoin Core · src/script/interpreter.cpp · קטע מקור מצוטט</span><button type="button" data-copy aria-label="העתקת הקוד">להעתיק</button></div><pre><code class="language-cpp">                    valtype&amp; vchSig    = stacktop(-<span class="tok-number">2</span>);
+                    valtype&amp; vchPubKey = stacktop(-<span class="tok-number">1</span>);
+                    <span class="tok-keyword">bool</span> fSuccess = <span class="tok-keyword">true</span>;
+                    <span class="tok-keyword">if</span> (!EvalChecksig(vchSig, vchPubKey, pbegincodehash, pend, execdata, flags, checker, sigversion, serror, fSuccess)) <span class="tok-keyword">return</span> <span class="tok-keyword">false</span>;</code></pre><figcaption class="code-caption">קוד חיצוני מתוך <a href="https://github.com/bitcoin/bitcoin/blob/v30.0/src/script/interpreter.cpp#L988-L991" rel="noreferrer">Bitcoin Core · src/script/interpreter.cpp</a> · v30.0 · שורות 988–991 · MIT. הקטע חלקי ואינו מימוש עצמאי.</figcaption></figure>
+<p>הסדר <code>-2</code> ו־<code>-1</code> משמעותי: החתימה והמפתח נמצאים במקומות שונים במחסנית. ערך <code>fSuccess</code> נקבע בקריאה ונכנס אחר כך למחסנית לפי סוג הפקודה. החזרת <code>false</code> בשורה המצוטטת מציינת כשל הערכה, ואינה זהה לכל מצב שבו חתימה פשוט אינה תקפה.</p>
+</section><section id="ch19-p2pkh" data-terms="p2pkh"><h2>19.3 P2PKH: מעקב אחר כל צעד</h2>
+<p><a class="term" data-term="p2pkh" href="../glossary.html#glossary-p2pkh">Pay to Public Key Hash</a> הוא תנאי הוצאה שמתחייב לגיבוב של מפתח ציבורי. נגדיר HASH160(x)=RIPEMD160(SHA256(x)). הפלט הוא 20 בתים. RIPEMD160 היא פונקציית גיבוב בעלת פלט בן 160 סיביות; כאן היא אינה מצפינה מפתח. המוציא מציג את המפתח הציבורי המלא ואת חתימתו, והצומת בודק גם שהמפתח מתאים להתחייבות וגם שהחתימה מתאימה לעסקה.</p>
+<p>תבנית scriptPubKey היא <code>OP_DUP OP_HASH160 &lt;20-byte hash&gt; OP_EQUALVERIFY OP_CHECKSIG</code>. בבתי hex: <code>76 a9 14 [20 bytes] 88 ac</code>. האורך הוא 25 בתים. בסריאליזציה של פלט, CompactSize של האורך יוסיף לפניו 0x19; 0x19 אינו חלק מתוכנית Script עצמה.</p>
+<div class="scroll" tabindex="0"><table><thead><tr><th>שלב</th><th>מחסנית לאחר הפעולה, עליון מימין</th><th>מטרה</th></tr></thead><tbody>
+<tr><td>נתוני ההוצאה</td><td><bdi dir="ltr"><code>[sig, pubkey]</code></bdi></td><td>scriptSig דוחף חתימה ומפתח</td></tr>
+<tr><td>OP_DUP</td><td><bdi dir="ltr"><code>[sig, pubkey, pubkey]</code></bdi></td><td>שומרים עותק של המפתח לבדיקת החתימה</td></tr>
+<tr><td>OP_HASH160</td><td><bdi dir="ltr"><code>[sig, pubkey, HASH160(pubkey)]</code></bdi></td><td>מחשבים את ההתחייבות למפתח שהוצג</td></tr>
+<tr><td>דחיפת הגיבוב שבפלט</td><td><bdi dir="ltr"><code>[sig, pubkey, actual, expected]</code></bdi></td><td>מביאים את התנאי שנקבע בעבר</td></tr>
+<tr><td>OP_EQUALVERIFY</td><td><bdi dir="ltr"><code>[sig, pubkey]</code></bdi></td><td>אי־שוויון מכשיל; בשוויון שני הפריטים נצרכים</td></tr>
+<tr><td>OP_CHECKSIG</td><td><code>[true]</code> כאשר החתימה תקפה</td><td>אימות ECDSA בהקשר העסקה</td></tr>
+</tbody></table></div>
+<p>ידיעת המפתח הציבורי אינה מספיקה לעבור את השורה האחרונה. ידיעת חתימה על הודעה אחרת אינה מספיקה גם היא. OP_CHECKSIG אינו בודק אם בתים &quot;נראים כמו חתימה&quot;: הוא מבקש מבונה הודעת החתימה לחשב Digest לפי העסקה, הקלט וסוג החתימה, ומאמת את הקשר המתמטי אל המפתח. המסלול הזה מופיע ב־EvalScript ובבודקי החתימות של Bitcoin Core. <a class="ref" href="#ch19-ref-core30-interpreter" aria-label="מקור 1">[1]</a></p>
+<p>במסלול הבסיסי, scriptSig ו־scriptPubKey מוערכים בשלבים עם העברת המחסנית המתאימה. אין לתאר כל סוג פלט פשוט כהדבקת שתי תוכניות והרצתן: P2SH ו־witness מוסיפים כללי פירוש ובדיקות. גם כלל &quot;פריט אמת בראש&quot; אינו מספיק כתיאור מלא לכל ההקשרים; יש הקשרים שבהם נדרשת מחסנית סופית נקייה עם פריט יחיד.</p>
+<p>התבנית ההיסטורית <strong>P2PK</strong> קצרה מ־P2PKH: הפלט מכיל מפתח ציבורי ואחריו <code>OP_CHECKSIG</code>; המוציא מספק חתימה. לדוגמה, פלט ה־coinbase של Genesis משתמש ב־P2PK. מכיוון שהמפתח הציבורי גלוי כבר ביצירת הפלט, אין כאן את שלב החשיפה המאוחר שמאפיין P2PKH. זוהי הבחנה חשובה גם לניתוח איומים עתידיים על חתימות, בלי לטעון שכל פלט P2PK בר־הוצאה.</p>
+</section><section id="ch19-trace-lab" data-terms=""><h2>19.4 מעבדה: לראות את המחסנית בלי להעמיד פנים שזה צומת</h2>
+<p>הדוגמה הבאה מפרשת רק חמש פעולות הדרושות למעקב P2PKH. אין בה PUSHDATA מלא, מספרי Script, תנאים, דגלי אימות או גרסאות witness. היא מקבלת פונקציית checker חיצונית במקום לטעון שביצעה אימות קריפטוגרפי. כך ניתן לבודד שתי שאלות: האם זרימת הנתונים נכונה, והאם ההוכחה המתמטית נכונה.</p>
+<figure class="code-block"><div class="code-header"><span>script_trace.py</span><button type="button" data-copy aria-label="העתקת הקוד">להעתיק</button></div><pre><code class="language-python"><span class="tok-string">&quot;&quot;&quot;A deliberately tiny stack-machine lab, NOT Bitcoin Script validation.
+Only direct pushes, OP_DUP, OP_HASH160, OP_EQUALVERIFY and OP_CHECKSIG.
+CHECKSIG delegates to an explicit callback: the lab cannot authorize real funds.
+&quot;&quot;&quot;</span>
+<span class="tok-keyword">from</span> address_codec <span class="tok-keyword">import</span> hash160
+
+
+<span class="tok-keyword">def</span> p2pkh_trace(script, initial, checker):
+    <span class="tok-keyword">if</span> type(script) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> bytes <span class="tok-keyword">or</span> len(script) &gt; <span class="tok-number">1000</span>:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;lab script limit&#x27;</span>)
+    stack = list(initial)
+    <span class="tok-keyword">if</span> len(stack) &gt; <span class="tok-number">10</span> <span class="tok-keyword">or</span> any(type(x) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> bytes <span class="tok-keyword">or</span> len(x) &gt; <span class="tok-number">520</span> <span class="tok-keyword">for</span> x <span class="tok-keyword">in</span> stack):
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;invalid initial stack&#x27;</span>)
+    trace, pos = [], <span class="tok-number">0</span>
+    <span class="tok-keyword">while</span> pos &lt; len(script):
+        opcode = script[pos]
+        pos += <span class="tok-number">1</span>
+        <span class="tok-keyword">if</span> <span class="tok-number">1</span> &lt;= opcode &lt;= <span class="tok-number">75</span>:
+            <span class="tok-keyword">if</span> pos+opcode &gt; len(script):
+                <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;truncated push&#x27;</span>)
+            stack.append(script[pos:pos+opcode])
+            pos += opcode
+            name = <span class="tok-string">&#x27;PUSH&#x27;</span>
+        <span class="tok-keyword">else</span>:
+            needed = {<span class="tok-number">0x76</span>:<span class="tok-number">1</span>, <span class="tok-number">0xa9</span>:<span class="tok-number">1</span>, <span class="tok-number">0x88</span>:<span class="tok-number">2</span>, <span class="tok-number">0xac</span>:<span class="tok-number">2</span>}.get(opcode)
+            <span class="tok-keyword">if</span> needed <span class="tok-keyword">is</span> <span class="tok-keyword">None</span>:
+                <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;unsupported opcode&#x27;</span>)
+            <span class="tok-keyword">if</span> len(stack) &lt; needed:
+                <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;stack underflow&#x27;</span>)
+            <span class="tok-keyword">if</span> opcode == <span class="tok-number">0x76</span>:
+                stack.append(stack[-<span class="tok-number">1</span>]); name = <span class="tok-string">&#x27;DUP&#x27;</span>
+            <span class="tok-keyword">elif</span> opcode == <span class="tok-number">0xa9</span>:
+                stack.append(hash160(stack.pop())); name = <span class="tok-string">&#x27;HASH160&#x27;</span>
+            <span class="tok-keyword">elif</span> opcode == <span class="tok-number">0x88</span>:
+                <span class="tok-keyword">if</span> stack.pop() != stack.pop():
+                    <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;EQUALVERIFY failed&#x27;</span>)
+                name = <span class="tok-string">&#x27;EQUALVERIFY&#x27;</span>
+            <span class="tok-keyword">else</span>:
+                public, signature = stack.pop(), stack.pop()
+                stack.append(<span class="tok-string">b&#x27;\x01&#x27;</span> <span class="tok-keyword">if</span> checker(signature, public) <span class="tok-keyword">is</span> <span class="tok-keyword">True</span> <span class="tok-keyword">else</span> <span class="tok-string">b&#x27;&#x27;</span>)
+                name = <span class="tok-string">&#x27;CHECKSIG&#x27;</span>
+        <span class="tok-keyword">if</span> len(stack) &gt; <span class="tok-number">10</span>:
+            <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;lab stack limit&#x27;</span>)
+        trace.append((name, tuple(x.hex() <span class="tok-keyword">for</span> x <span class="tok-keyword">in</span> stack)))
+    <span class="tok-comment"># Exact clean stack is our restricted lab condition, not all historical Script.</span>
+    <span class="tok-keyword">return</span> stack == [<span class="tok-string">b&#x27;\x01&#x27;</span>], trace
+
+
+<span class="tok-keyword">if</span> __name__ == <span class="tok-string">&#x27;__main__&#x27;</span>:
+    public = <span class="tok-string">b&#x27;public demonstration bytes&#x27;</span>
+    script = <span class="tok-string">b&#x27;\x76\xa9\x14&#x27;</span>+hash160(public)+<span class="tok-string">b&#x27;\x88\xac&#x27;</span>
+    result, trace = p2pkh_trace(script, (<span class="tok-string">b&#x27;demo&#x27;</span>, public), <span class="tok-keyword">lambda</span> sig, key: <span class="tok-keyword">False</span>)
+    <span class="tok-keyword">for</span> step <span class="tok-keyword">in</span> trace: print(step)
+    print(<span class="tok-string">&#x27;Accepted:&#x27;</span>, result, <span class="tok-string">&#x27;(expected False; no signature verification supplied)&#x27;</span>)
+</code></pre></figure><p class="code-caption">דוגמה 19.1. קוד מקורי לספר · מקור: <bdi dir="ltr">examples/python/script_trace.py</bdi></p>
+<p>בהפעלה הראשית checker מחזיר False בכוונה. המחסנית מגיעה עד בדיקת החתימה, אך אינה מתקבלת. בבדיקות נשתמש גם ב־checker מדומה שמחזיר True כדי לבחון את סדר הפרמטרים ואת שינויי המחסנית. הצלחה בבדיקה כזאת מעידה על המודל המצומצם בלבד. בפרק 20 נחליף את שאלת האימות המדומה בבדיקה מתמטית של וקטור חתימה מפורסם.</p>
+<p>נסו לשנות בית אחד במפתח: EQUALVERIFY נכשל עוד לפני checker. נסו להסיר את החתימה: מתקבל חוסר בפריטים. נסו להשאיר פריט מיותר בתחתית: תנאי המחסנית הנקייה של המעבדה נכשל. כל ניסוי פוגע בשכבה אחרת, ולכן עדיף על בדיקה אחת ששואלת רק אם &quot;הסקריפט עובד&quot;.</p>
+</section><section id="ch19-address" data-terms="bitcoin-address"><h2>19.5 כתובת היא הוראת בנייה לארנק</h2>
+<p><a class="term" data-term="bitcoin-address" href="../glossary.html#glossary-bitcoin-address">כתובת Bitcoin</a> היא ייצוג נוח להעברת מידע הדרוש לבניית תנאי פלט מוכר. העסקה אינה חייבת לאחסן את מחרוזת הכתובת. הארנק מפענח אותה, מזהה את הרשת והסוג, ובונה scriptPubKey. הצומת מאמת את בתיו של הפלט ואת ההוצאה ממנו; הוא אינו צריך לפתוח חשבון בשרת כתובות.</p>
+<p>ההבחנה הזאת מסבירה מדוע &quot;כתובת&quot; ו־&quot;מפתח ציבורי&quot; אינם מילים נרדפות. כתובת יכולה לייצג גיבוב מפתח, גיבוב סקריפט או תוכנית witness. היא גם אינה זהות: אדם אחד יכול ליצור כתובות רבות, וכתובת יכולה להיות קשורה למדיניות משותפת של כמה משתתפים. שימוש חוזר מקשר פעולות פומביות גם בלי פרסום שם.</p>
+<p>כתובת אינה מחויבת להיות רשומה מראש בשרשרת. ניתן לבנות את תנאי הפלט לפני שהתקבל אליו תשלום כלשהו. מנגד, היכולת לייצר מחרוזת עם Checksum תקין אינה מוכיחה שיש למישהו דרך להוציא את הכסף. אפשר לקודד גיבוב שלא יודעים עבורו מפתח או סקריפט, וליצור פלט שאיש אינו יודע לספק את תנאיו.</p>
+<p>ארנק חייב להבחין בין &quot;הקידוד תקין&quot;, &quot;הרשת מתאימה&quot;, &quot;סוג הפלט נתמך&quot; ו־&quot;זהו הנמען שהתכוונתי לשלם לו&quot;. אלו ארבע בדיקות שונות. Checksum עשוי לזהות טעות העתקה; תוקף שמחליף את כל הכתובת בכתובת שלו יכול ליצור Checksum תקין לחלוטין.</p>
+</section><section id="ch19-base58" data-terms="base58check"><h2>19.6 Base58Check: מהגיבוב למחרוזת</h2>
+<p><a class="term" data-term="base58check" href="../glossary.html#glossary-base58check">Base58Check</a> מוסיף לבתים מידע גרסה ובדיקת שגיאות, ומציג את התוצאה באלפבית בן 58 תווים. עבור P2PKH ברשת הראשית, מחברים בית גרסה 0x00 לגיבוב מפתח בן 20 בתים. מחשבים SHA256 פעמיים על 21 הבתים, לוקחים את ארבעת בתי התוצאה הראשונים ומצרפים אותם. התוצאה בת 25 בתים מקודדת ב־Base58. עבור P2SH ברשת הראשית בית הגרסה הוא 0x05. <a class="ref" href="#ch19-ref-core30-base58" aria-label="מקור 2">[2]</a></p>
+<p>כדי להבין את הקידוד, דמיינו המרת מספר עשרוני לבסיס אחר: מחלקים שוב ושוב ב־58 ושומרים את השאריות. כאן מפרשים את מחרוזת הבתים כמספר גדול בסדר big-endian. אפסים בתחילת הקלט היו נעלמים בהמרה מספרית רגילה, ולכן משמרים כל בית אפס מוביל בתו '1'. זהו כלל ייצוג, לא הוכחה שלכל מחרוזת שמתחילה ב־1 יש בעלים.</p>
+<p>ארבעה בתי Checksum אינם מנגנון אותנטיות. אין מפתח סודי בחישוב, וכל אדם יכול להפיק אותם. בנוסף, Base58Check הוא שם של קידוד שמשמש גם נתונים אחרים בעולם הארנקים. מפענח כתובות צריך לבדוק את האורך ואת הגרסה שהיישום מצפה להם, ולא לקבל כל מחרוזת שה־Checksum שלה עבר.</p>
+<p>דוגמת המעבדה משתמשת במפתח הציבורי של הסקלר 1, נתון ציבורי מוכר. HASH160 שלו הוא <code>751e76e8199196d454941c45d1b3a323f1433bd6</code>, וכתובת P2PKH המקודדת היא <code>1BgGZ9tcN4rm9KBzDn7KprQz87SZ26SAMH</code>. זו כתובת בדיקה עם מפתח פרטי ידוע לכולם; אין להעביר אליה כסף. המטרה היא לקבל תוצאה הניתנת לשחזור, לא לייצר ארנק.</p>
+</section><section id="ch19-p2sh" data-terms="p2sh redeem-script"><h2>19.7 P2SH: התחייבות לתוכנית</h2>
+<p><a class="term" data-term="p2sh" href="../glossary.html#glossary-p2sh">Pay to Script Hash</a> מאפשר לשולח להתחייב לגיבוב של תוכנית בלי לכלול אותה כולה בפלט. תוכנית זו נקראת <a class="term" data-term="redeem-script" href="../glossary.html#glossary-redeem-script">Redeem Script</a>. תבנית הפלט היא <code>OP_HASH160 &lt;20-byte script hash&gt; OP_EQUAL</code>. בבתי hex: <code>a9 14 [hash] 87</code>. הנמען צריך לשמור את התוכנית, ולא רק את הכתובת הנוחה להצגה.</p>
+<p>במסלול P2SH רגיל, scriptSig דוחף את נתוני ההוצאה ובסופו את בתי ה־redeemScript. האימות בודק שהתוכנית שסופקה מתאימה לגיבוב שהפלט קיבע, ואז בודק את תנאיה עם הנתונים שנמסרו. כלל BIP16 דורש כאן scriptSig שמכיל פעולות דחיפה בלבד. עצם מציאת גיבוב מתאים אינה פוטרת מביצוע התוכנית. <a class="ref" href="#ch19-ref-bip16" aria-label="מקור 3">[3]</a></p>
+<p>למה זה מועיל? עסק שרוצה שתי חתימות מתוך שלוש יכול למסור כתובת קצרה יחסית. המשלם אינו צריך להבין מי שלושת החותמים או כיצד הם מנהלים גיבוי. בעת ההוצאה נחשף הסקריפט הרלוונטי. המחיר והמידע עוברים בחלקם מזמן יצירת הפלט לזמן הוצאתו. אין כאן הצפנה של התוכנית לצמיתות, ואין חיסכון מובטח בכל דפוס שימוש.</p>
+<p>מפתח פרטי לבדו עלול שלא להספיק לשחזור פלט כזה. אם תוכנית כוללת כמה מפתחות, סדר מסוים ותנאי זמן, צריך לשחזר גם את המדיניות ואת הנתונים הנלווים. זהו רמז לחשיבות Wallet Descriptors בפרקי הארנקים: תיאור ארנק צריך לתאר כיצד בונים פלטים, ולא רק היכן מאוחסן סוד.</p>
+</section><section id="ch19-witness" data-terms="witness-program p2wsh"><h2>19.8 SegWit: תוכנית גרסה ונתוני עדות</h2>
+<p><a class="term" data-term="witness-program" href="../glossary.html#glossary-witness-program">Witness Program</a> הוא מבנה פלט הכולל גרסה ותוכנית קצרה של בתים. גרסה 0 עם תוכנית בת 20 בתים מייצגת P2WPKH; גרסה 0 עם 32 בתים מייצגת P2WSH. בצורת native, scriptSig של ההוצאה ריק, והנתונים נמסרים במחסנית witness של הקלט. ב־P2WPKH נדרשים שני פריטים: חתימה ומפתח ציבורי. <a class="ref" href="#ch19-ref-bip141" aria-label="מקור 4">[4]</a></p>
+<p>פלט P2WPKH נראה כך: <code>00 14 [20-byte pubkey hash]</code>. הצומת אינו מתייחס אליו רק כשתי פעולות דחיפה רגילות; כאשר כללי witness הרלוונטיים פעילים הוא מזהה את המבנה ומפעיל את תנאי גרסה 0. בבדיקת החתימה נוצרת תוכנית המקבילה לתנאי P2PKH, אך הודעת החתימה נבנית לפי BIP143. לכן העתקת scriptSig ישן לשדה witness אינה תהליך המרה כללי.</p>
+<p>ב־<a class="term" data-term="p2wsh" href="../glossary.html#glossary-p2wsh">P2WSH</a>, הגיבוב הוא SHA256 של witnessScript, לא HASH160. פריט ה־witness האחרון מכיל את התוכנית עצמה; שאר הפריטים מספקים לה קלט. תחילה בודקים התאמה להתחייבות בת 32 הבתים, ואז מריצים את התוכנית לפי כללי גרסה 0. יש להבחין בין הגבלת גודל התוכנית לבין הגבלת פריט מחסנית רגיל: אלה אינם תמיד אותו מספר.</p>
+<p>קיימת גם עטיפת P2SH עבור witness. במקרה P2SH-P2WPKH, ה־redeemScript הוא תוכנית witness בת 22 בתים, וה־scriptSig דוחף בדיוק אותה; החתימה והמפתח עדיין ב־witness. עטיפה זו מאפשרת ממשק כתובות ותיק יותר, אך מוסיפה בתים. פלט P2SH כשלעצמו אינו מגלה אם בתוכו תופיע תוכנית כזאת או מדיניות אחרת.</p>
+<p>הפרדת ה־witness מהייצוג הבסיסי מסבירה מדוע שינוי חתימה ב־witness אינו משנה את txid של אותה עסקה. אין להסיק מכך ש־SegWit מבטל כל שינוי מזהה בכל עסקה מעורבת, או שכל wtxid יציב מול חתימה מחדש. צריך לבדוק אילו קלטים ונתונים משתנים.</p>
+</section><section id="ch19-bech32" data-terms="bech32 bech32m"><h2>19.9 Bech32 ו־Bech32m: גרסה, רשת ובדיקת שגיאות</h2>
+<p><a class="term" data-term="bech32" href="../glossary.html#glossary-bech32">Bech32</a> משמש כתובות witness מגרסה 0. הוא מורכב מחלק קריא שמציין הקשר רשת, מפריד '1', נתונים באלפבית בן 32 תווים ושישה תווי בדיקת שגיאות. בכתובת mainnet החלק הקריא הוא bc. הבתים מומרים לקבוצות של חמש סיביות מפני ש־<bdi dir="ltr">32=2⁵</bdi>. זו אריזה של אותם ביטים, לא גיבוב נוסף של המפתח. <a class="ref" href="#ch19-ref-bip173" aria-label="מקור 5">[5]</a></p>
+<p>גרסת ה־witness מופיעה כערך בפני עצמו לפני קבוצות הנתונים. לעומת זאת, בבתי Script גרסה 1 מקודדת ב־OP_1, שערכו 0x51. לכן לא מעתיקים את תו הגרסה או את המספר 1 ישירות אל בית ההוראה. הבדלים קטנים כאלה הם סיבה טובה לבדוק תוצאה מול scriptPubKey צפוי, ולא רק לבצע encode ואחריו decode באותו קוד.</p>
+<p><a class="term" data-term="bech32m" href="../glossary.html#glossary-bech32m">Bech32m</a> משנה את קבוע בדיקת השגיאות ומשמש את גרסאות witness 1–16. גרסה 0 נשארת עם Bech32. מפענח חייב לבדוק גם שה־Checksum תואם למשפחת הגרסה; מחרוזת שתקינה כ־Bech32 כללי יכולה להיות כתובת witness פסולה. גם ערבוב אותיות גדולות וקטנות אסור, אף שייצוג שכולו גדולות יכול להיות תקין. <a class="ref" href="#ch19-ref-bip350" aria-label="מקור 6">[6]</a></p>
+<p>ההמרה מ־8 ל־5 סיביות מוסיפה לעיתים ביטי ריפוד. בפענוח יש לבדוק שאין ריפוד עודף ושערכו אפס. אם מתעלמים מכך, כמה מחרוזות עלולות לייצג אותם בתים או לעבור שכבות תוכנה שונות באופן לא עקבי. קנוניות אינה עניין אסתטי: היא מקלה על השוואות, אימות ותיעוד.</p>
+<p>אל &quot;תתקנו&quot; אוטומטית כתובת שגויה לכתובת התקינה הקרובה ביותר. תוכנה אינה יודעת אם המשתמש טעה בתו אחד או אם התוכן הוחלף. הודעת שגיאה ובקשת כתובת מחדש עדיפות על העברה לנמען שהתוכנה ניחשה. במקביל, קידוד תקין של גרסה עתידית אינו מבטיח שהארנק מכיר את תנאי ההוצאה שלה.</p>
+</section><section id="ch19-address-lab" data-terms=""><h2>19.10 מעבדה: כתובת אל בתים ובחזרה</h2>
+<p>הקוד הבא מציג את שלבי הקידוד בגלוי. הוא מגביל Base58 לכתובות P2PKH/P2SH מוכרות, ומאפשר קידוד ופענוח של witness. תמיכה תחבירית בגרסאות 2–16 אינה תמיכה במנגנון הוצאה עתידי. פונקציית witness_script בונה רק את הבתים שנקבעו על ידי הגרסה והתוכנית.</p>
+<figure class="code-block"><div class="code-header"><span>address_codec.py</span><button type="button" data-copy aria-label="העתקת הקוד">להעתיק</button></div><pre><code class="language-python"><span class="tok-string">&quot;&quot;&quot;Teaching address codecs, not a wallet. No keys generated; no network access.
+Original implementation of Base58Check and BIP173/350 encodings.
+The BCH constants and public vectors are specified by BIP173/350 (BSD-2-Clause).
+&quot;&quot;&quot;</span>
+<span class="tok-keyword">from</span> hashlib <span class="tok-keyword">import</span> sha256, new
+<span class="tok-keyword">from</span> ripemd160_fallback <span class="tok-keyword">import</span> ripemd160
+
+BASE58 = <span class="tok-string">&#x27;123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz&#x27;</span>
+BECH32 = <span class="tok-string">&#x27;qpzry9x8gf2tvdw0s3jn54khce6mua7l&#x27;</span>
+GENERATORS = (<span class="tok-number">0x3b6a57b2</span>, <span class="tok-number">0x26508e6d</span>, <span class="tok-number">0x1ea119fa</span>, <span class="tok-number">0x3d4233dd</span>, <span class="tok-number">0x2a1462b3</span>)
+BECH32M = <span class="tok-number">0x2bc830a3</span>
+
+
+<span class="tok-keyword">def</span> hash160(data):
+    digest = sha256(data).digest()
+    <span class="tok-keyword">try</span>:
+        <span class="tok-keyword">return</span> new(<span class="tok-string">&#x27;ripemd160&#x27;</span>, digest).digest()
+    <span class="tok-keyword">except</span> ValueError:
+        <span class="tok-keyword">return</span> ripemd160(digest)
+
+
+<span class="tok-keyword">def</span> hash256(data):
+    <span class="tok-keyword">return</span> sha256(sha256(data).digest()).digest()
+
+
+<span class="tok-keyword">def</span> base58_address(version, payload):
+    <span class="tok-keyword">if</span> version <span class="tok-keyword">not</span> <span class="tok-keyword">in</span> (<span class="tok-number">0</span>, <span class="tok-number">5</span>, <span class="tok-number">111</span>, <span class="tok-number">196</span>) <span class="tok-keyword">or</span> len(payload) != <span class="tok-number">20</span>:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;20-byte P2PKH/P2SH hash and supported network required&#x27;</span>)
+    body = bytes([version]) + payload
+    raw = body + hash256(body)[:<span class="tok-number">4</span>]
+    number, text = int.from_bytes(raw, <span class="tok-string">&#x27;big&#x27;</span>), <span class="tok-string">&#x27;&#x27;</span>
+    <span class="tok-keyword">while</span> number:
+        number, digit = divmod(number, <span class="tok-number">58</span>)
+        text = BASE58[digit] + text
+    <span class="tok-keyword">return</span> <span class="tok-string">&#x27;1&#x27;</span> * (len(raw)-len(raw.lstrip(<span class="tok-string">b&#x27;\0&#x27;</span>))) + text
+
+
+<span class="tok-keyword">def</span> decode_base58(text, allowed_versions=(<span class="tok-number">0</span>, <span class="tok-number">5</span>)):
+    <span class="tok-comment"># Strict bounded teaching parser: deliberately no surrounding whitespace.</span>
+    <span class="tok-keyword">if</span> <span class="tok-keyword">not</span> isinstance(text, str) <span class="tok-keyword">or</span> <span class="tok-keyword">not</span> <span class="tok-number">1</span> &lt;= len(text) &lt;= <span class="tok-number">40</span>:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;invalid address length&#x27;</span>)
+    number = <span class="tok-number">0</span>
+    <span class="tok-keyword">for</span> c <span class="tok-keyword">in</span> text:
+        <span class="tok-keyword">if</span> c <span class="tok-keyword">not</span> <span class="tok-keyword">in</span> BASE58:
+            <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;invalid Base58 character&#x27;</span>)
+        number = number*<span class="tok-number">58</span> + BASE58.index(c)
+    raw = <span class="tok-string">b&#x27;\0&#x27;</span>*(len(text)-len(text.lstrip(<span class="tok-string">&#x27;1&#x27;</span>)))
+    raw += number.to_bytes((number.bit_length()+<span class="tok-number">7</span>)//<span class="tok-number">8</span>, <span class="tok-string">&#x27;big&#x27;</span>)
+    <span class="tok-keyword">if</span> len(raw) != <span class="tok-number">25</span> <span class="tok-keyword">or</span> hash256(raw[:-<span class="tok-number">4</span>])[:<span class="tok-number">4</span>] != raw[-<span class="tok-number">4</span>:]:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;invalid length or checksum&#x27;</span>)
+    <span class="tok-keyword">if</span> raw[<span class="tok-number">0</span>] <span class="tok-keyword">not</span> <span class="tok-keyword">in</span> allowed_versions:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;wrong network/type&#x27;</span>)
+    <span class="tok-keyword">return</span> raw[<span class="tok-number">0</span>], raw[<span class="tok-number">1</span>:<span class="tok-number">21</span>]
+
+
+<span class="tok-keyword">def</span> convert_bits(values, source_bits, target_bits, pad):
+    acc, count, result = <span class="tok-number">0</span>, <span class="tok-number">0</span>, []
+    mask = (<span class="tok-number">1</span> &lt;&lt; target_bits)-<span class="tok-number">1</span>
+    <span class="tok-keyword">for</span> value <span class="tok-keyword">in</span> values:
+        <span class="tok-keyword">if</span> type(value) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> int <span class="tok-keyword">or</span> <span class="tok-keyword">not</span> <span class="tok-number">0</span> &lt;= value &lt; (<span class="tok-number">1</span> &lt;&lt; source_bits):
+            <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;value outside bit width&#x27;</span>)
+        acc = ((acc &lt;&lt; source_bits) | value) &amp; ((<span class="tok-number">1</span> &lt;&lt; (source_bits+target_bits-<span class="tok-number">1</span>))-<span class="tok-number">1</span>)
+        count += source_bits
+        <span class="tok-keyword">while</span> count &gt;= target_bits:
+            count -= target_bits
+            result.append((acc &gt;&gt; count) &amp; mask)
+    <span class="tok-keyword">if</span> pad:
+        <span class="tok-keyword">if</span> count:
+            result.append((acc &lt;&lt; (target_bits-count)) &amp; mask)
+    <span class="tok-keyword">elif</span> count &gt;= source_bits <span class="tok-keyword">or</span> ((acc &lt;&lt; (target_bits-count)) &amp; mask):
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;excess or nonzero padding&#x27;</span>)
+    <span class="tok-keyword">return</span> result
+
+
+<span class="tok-keyword">def</span> polymod(values):
+    state = <span class="tok-number">1</span>
+    <span class="tok-keyword">for</span> value <span class="tok-keyword">in</span> values:
+        top = state &gt;&gt; <span class="tok-number">25</span>
+        state = ((state &amp; <span class="tok-number">0x1ffffff</span>) &lt;&lt; <span class="tok-number">5</span>) ^ value
+        <span class="tok-keyword">for</span> bit, generator <span class="tok-keyword">in</span> enumerate(GENERATORS):
+            <span class="tok-keyword">if</span> top &amp; (<span class="tok-number">1</span> &lt;&lt; bit):
+                state ^= generator
+    <span class="tok-keyword">return</span> state
+
+
+<span class="tok-keyword">def</span> expanded_hrp(hrp):
+    <span class="tok-keyword">return</span> [ord(c) &gt;&gt; <span class="tok-number">5</span> <span class="tok-keyword">for</span> c <span class="tok-keyword">in</span> hrp] + [<span class="tok-number">0</span>] + [ord(c) &amp; <span class="tok-number">31</span> <span class="tok-keyword">for</span> c <span class="tok-keyword">in</span> hrp]
+
+
+<span class="tok-keyword">def</span> check_program(version, program):
+    <span class="tok-keyword">if</span> type(version) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> int <span class="tok-keyword">or</span> <span class="tok-keyword">not</span> <span class="tok-number">0</span> &lt;= version &lt;= <span class="tok-number">16</span> <span class="tok-keyword">or</span> <span class="tok-keyword">not</span> <span class="tok-number">2</span> &lt;= len(program) &lt;= <span class="tok-number">40</span>:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;invalid witness program&#x27;</span>)
+    <span class="tok-keyword">if</span> version == <span class="tok-number">0</span> <span class="tok-keyword">and</span> len(program) <span class="tok-keyword">not</span> <span class="tok-keyword">in</span> (<span class="tok-number">20</span>, <span class="tok-number">32</span>):
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;v0 needs 20 or 32 bytes&#x27;</span>)
+
+
+<span class="tok-keyword">def</span> witness_address(hrp, version, program):
+    <span class="tok-keyword">if</span> hrp <span class="tok-keyword">not</span> <span class="tok-keyword">in</span> (<span class="tok-string">&#x27;bc&#x27;</span>, <span class="tok-string">&#x27;tb&#x27;</span>, <span class="tok-string">&#x27;bcrt&#x27;</span>) <span class="tok-keyword">or</span> type(program) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> bytes:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;unsupported network or nonbyte program&#x27;</span>)
+    check_program(version, program)
+    data = [version] + convert_bits(program, <span class="tok-number">8</span>, <span class="tok-number">5</span>, <span class="tok-keyword">True</span>)
+    constant = <span class="tok-number">1</span> <span class="tok-keyword">if</span> version == <span class="tok-number">0</span> <span class="tok-keyword">else</span> BECH32M
+    residue = polymod(expanded_hrp(hrp) + data + [<span class="tok-number">0</span>]*<span class="tok-number">6</span>) ^ constant
+    checksum = [(residue &gt;&gt; shift) &amp; <span class="tok-number">31</span> <span class="tok-keyword">for</span> shift <span class="tok-keyword">in</span> (<span class="tok-number">25</span>, <span class="tok-number">20</span>, <span class="tok-number">15</span>, <span class="tok-number">10</span>, <span class="tok-number">5</span>, <span class="tok-number">0</span>)]
+    <span class="tok-keyword">return</span> hrp + <span class="tok-string">&#x27;1&#x27;</span> + <span class="tok-string">&#x27;&#x27;</span>.join(BECH32[x] <span class="tok-keyword">for</span> x <span class="tok-keyword">in</span> data+checksum)
+
+
+<span class="tok-keyword">def</span> decode_witness(text, expected_hrp=<span class="tok-string">&#x27;bc&#x27;</span>):
+    <span class="tok-keyword">if</span> <span class="tok-keyword">not</span> isinstance(text, str) <span class="tok-keyword">or</span> <span class="tok-keyword">not</span> <span class="tok-number">8</span> &lt;= len(text) &lt;= <span class="tok-number">90</span>:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;invalid address length&#x27;</span>)
+    <span class="tok-keyword">if</span> any(<span class="tok-keyword">not</span> <span class="tok-number">33</span> &lt;= ord(c) &lt;= <span class="tok-number">126</span> <span class="tok-keyword">for</span> c <span class="tok-keyword">in</span> text) <span class="tok-keyword">or</span> (text.lower() != text <span class="tok-keyword">and</span> text.upper() != text):
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;invalid characters or mixed case&#x27;</span>)
+    text = text.lower()
+    pos = text.rfind(<span class="tok-string">&#x27;1&#x27;</span>)
+    <span class="tok-keyword">if</span> pos &lt; <span class="tok-number">1</span> <span class="tok-keyword">or</span> len(text)-pos-<span class="tok-number">1</span> &lt; <span class="tok-number">7</span> <span class="tok-keyword">or</span> text[:pos] != expected_hrp:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;invalid separator or network&#x27;</span>)
+    suffix = text[pos+<span class="tok-number">1</span>:]
+    <span class="tok-keyword">if</span> any(c <span class="tok-keyword">not</span> <span class="tok-keyword">in</span> BECH32 <span class="tok-keyword">for</span> c <span class="tok-keyword">in</span> suffix):
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;invalid alphabet&#x27;</span>)
+    data = [BECH32.index(c) <span class="tok-keyword">for</span> c <span class="tok-keyword">in</span> suffix]
+    version = data[<span class="tok-number">0</span>]
+    constant = <span class="tok-number">1</span> <span class="tok-keyword">if</span> version == <span class="tok-number">0</span> <span class="tok-keyword">else</span> BECH32M
+    <span class="tok-keyword">if</span> polymod(expanded_hrp(text[:pos])+data) != constant:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&#x27;wrong checksum or checksum family&#x27;</span>)
+    program = bytes(convert_bits(data[<span class="tok-number">1</span>:-<span class="tok-number">6</span>], <span class="tok-number">5</span>, <span class="tok-number">8</span>, <span class="tok-keyword">False</span>))
+    check_program(version, program)
+    <span class="tok-keyword">return</span> version, program
+
+
+<span class="tok-keyword">def</span> witness_script(version, program):
+    check_program(version, program)
+    <span class="tok-comment"># OP_0=0x00, OP_1=0x51, ..., OP_16=0x60. Version is not the opcode.</span>
+    <span class="tok-keyword">return</span> bytes([<span class="tok-number">0</span> <span class="tok-keyword">if</span> version == <span class="tok-number">0</span> <span class="tok-keyword">else</span> <span class="tok-number">0x50</span>+version, len(program)]) + program
+
+
+<span class="tok-keyword">if</span> __name__ == <span class="tok-string">&#x27;__main__&#x27;</span>:
+    <span class="tok-comment"># Public generator point: its secret scalar 1 is known to everyone. NO FUNDS.</span>
+    public = bytes.fromhex(<span class="tok-string">&#x27;0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798&#x27;</span>)
+    digest = hash160(public)
+    print(<span class="tok-string">&#x27;HASH160:&#x27;</span>, digest.hex())
+    print(<span class="tok-string">&#x27;P2PKH:&#x27;</span>, base58_address(<span class="tok-number">0</span>, digest))
+    print(<span class="tok-string">&#x27;P2WPKH:&#x27;</span>, witness_address(<span class="tok-string">&#x27;bc&#x27;</span>, <span class="tok-number">0</span>, digest))
+    print(<span class="tok-string">&#x27;scriptPubKey:&#x27;</span>, witness_script(<span class="tok-number">0</span>, digest).hex())
+</code></pre></figure><p class="code-caption">דוגמה 19.2. קוד מקורי לספר · מקור: <bdi dir="ltr">examples/python/address_codec.py</bdi></p>
+<p>הבדיקות משוות לווקטורים של BIP173 ו־BIP350, בודקות החלפת רשת, ערבוב אותיות, שינוי תו והחלפת משפחת Checksum. הן כוללות גם את מפתח הדוגמה הקבוע. בדיקת round-trip לבדה אינה מספיקה: אם גם המקודד וגם המפענח משתמשים בטעות באותו קבוע, הם יכולים להסכים זה עם זה ולחלוק על כל שאר הרשת.</p>
+<p>HASH160 תלוי בזמינות RIPEMD160 בספק הגיבוב של Python המקומי. הוא זמין בסביבת הבדיקה של הספר; בסביבה שחסרה בה הפונקציה נדרשת ספרייה מתאימה. אין להחליף אותה ב־SHA256 מקוצר כדי &quot;לגרום לקוד לעבוד&quot;: זה יוצר פרוטוקול אחר וכתובות אחרות.</p>
+<p>המעבדה משתמשת ב־RIPEMD-160 עבור HASH160. ב־OpenSSL 3.0 המנגנון תלוי בגרסה ובהגדרות ספקים; מאז 3.0.7 האלגוריתם מופיע גם ב־default provider. כדי שהדוגמה תרוץ אף בסביבה שאינה חושפת אותו דרך <code>hashlib</code>, צורף fallback לימודי ב־Python טהור עם וקטורי בדיקה. אין להשתמש במימוש הלימודי להגנת כספים אמיתיים. <a class="ref" href="#ch19-ref-openssl-default-provider" aria-label="מקור 11">[11]</a></p>
+</section><section id="ch19-multisig" data-terms="multisig"><h2>19.11 כמה מפתחות: מדיניות m מתוך n</h2>
+<p><a class="term" data-term="multisig" href="../glossary.html#glossary-multisig">Multisig</a> הוא תנאי שבו נדרשות חתימות של כמה מפתחות. במדיניות 2 מתוך 3, חתימה אחת אינה מספיקה, אך אובדן מפתח אחד אינו מונע בהכרח הוצאה. הדבר אינו אומר שלכל משתתף יש &quot;שליש מהמטבעות&quot;: הסכום בפלט אחד כפוף למדיניות משותפת. מי שמחזיק שניים מהמפתחות הנדרשים יכול לקיים אותה, בכפוף לתנאים נוספים אם הוגדרו.</p>
+<p>בתבנית Script ותיקה ניתן לכתוב <code>OP_2 &lt;A&gt; &lt;B&gt; &lt;C&gt; OP_3 OP_CHECKMULTISIG</code>. האותיות הן מפתחות ציבוריים מקודדים. החתימות מסופקות בסדר שתואם את סדר המפתחות המתאים; אין מנגנון חיפוש שרירותי בכל התמורות. OP_CHECKMULTISIG כולל התנהגות היסטורית של צריכת פריט נוסף, ולכן נתוני ההוצאה כוללים גם dummy ריק בהקשרים שבהם כלל NULLDUMMY נאכף. אל תסירו אותו מפני שהוא נראה מיותר. <a class="ref" href="#ch19-ref-core30-interpreter" aria-label="מקור 1">[1]</a></p>
+<p>הגנת 2 מתוך 3 תלויה בעצמאות הכשלים. אם שלושת המפתחות נשמרים באותו מחשב, נוזקה אחת עשויה לגנוב את כולם. אם שני מכשירים מאמתים אותה כתובת שהגיעה ממקור נגוע, הפרדת החומרה לבדה אינה מבטיחה שנחתמה הכוונה הנכונה. מדיניות קריפטוגרפית צריכה להשתלב בהליך תפעולי של אימות נמענים, גיבוי והתאוששות.</p>
+<p>Multisig אינו זהה לחתימת סף או לאיגוד מפתחות. במדיניות Script רגילה הצומת יכול לראות כמה חתימות ומפתחות. בפרוטוקול חתימה משותפת מתאים אפשר להפיק חתימה אחת תחת מפתח משותף, אך זה דורש פרוטוקול נוסף עם כללי nonce ותיאום. אסור להחליף אותו בחיבור נאיבי של מפתחות וחתימות.</p>
+</section><section id="ch19-timelocks" data-terms=""><h2>19.12 תנאי זמן שהפלט עצמו דורש</h2>
+<p>בפרק 18 ראינו ש־nLockTime ו־nSequence הם שדות של העסקה המוצעת. Script יכול לדרוש שהשדות האלה יקיימו תנאי שנקבע בפלט. OP_CHECKLOCKTIMEVERIFY, בקיצור CLTV, משווה דרישת זמן או גובה אל nLockTime ובודק תנאים נוספים, לרבות התאמת סוג הגבול והיעדר sequence סופי בקלט הנבדק. הוא אינו קורא ישירות שעון אזרחי. <a class="ref" href="#ch19-ref-bip65" aria-label="מקור 7">[7]</a></p>
+<p>תבנית רעיונית היא <code>&lt;H&gt; OP_CHECKLOCKTIMEVERIFY OP_DROP &lt;pubkey&gt; OP_CHECKSIG</code>. תחילה נדחף H, ההוראה בודקת את התאמת העסקה, DROP מסיר את הערך שנשאר, ולבסוף נדרשת חתימה. אם H=500, והעסקה משתמשת ב־nLockTime=500, בדיקת הסופיות ברמת העסקה מאפשרת הכללה רק בגובה גדול מ־500. בדיקת Script ובדיקת הסופיות פועלות יחד; אין לקרוא את התבנית לבדה ולשכוח את אי־השוויון של nLockTime.</p>
+<p>OP_CHECKSEQUENCEVERIFY, או CSV, מאפשר לדרוש תנאי יחסי באמצעות nSequence וכללי BIP68. דוגמה עקרונית היא &quot;נדרשת חתימה, והפלט צריך להיות בן מספר בלוקים לפחות&quot;. יש לוודא גרסת עסקה מתאימה, ביטי הפעלה וסוג יחידה תואם. מספר שמייצג בלוקים אינו בר־השוואה ישירה למספר שמייצג יחידות של 512 שניות. <a class="ref" href="#ch19-ref-bip112" aria-label="מקור 8">[8]</a></p>
+<p>לנעילה אין משמעות של &quot;העברה אוטומטית בתאריך&quot;. היא מגבילה מתי מסלול הוצאה מסוים יכול להתקבל. כדי לשלוח כסף עדיין צריך לבנות ולהפיץ עסקה, לשלם עמלה ולהיכלל בשרשרת. בתוכנית עם מסלולים חלופיים ייתכן שמסלול אחר מותר קודם. זהו בסיס חשוב להבנת ערוצי תשלום, אך לא נבנה כאן עדיין פרוטוקול Lightning.</p>
+</section><section id="ch19-taproot" data-terms="taproot"><h2>19.13 Taproot: מפתח פלט ושני מסלולי הוצאה</h2>
+<p><a class="term" data-term="taproot" href="../glossary.html#glossary-taproot">Taproot</a> מגדיר פלט witness מגרסה 1 שתוכניתו בת 32 בתים. תבניתו היא <code>51 20 [x-only output key]</code>. כאן הנתונים הם קואורדינטת x של מפתח פלט, לא HASH160 של מפתח. יש שני מסלולים עיקריים: Key Path שבו חתימת Schnorr תחת מפתח הפלט מספיקה, ו־Script Path שבו נחשפים סקריפט והוכחה שהוא חלק מהמדיניות שהפלט מתחייב אליה. <a class="ref" href="#ch19-ref-bip341" aria-label="מקור 9">[9]</a></p>
+<p>נפריד בין מפתח פנימי P למפתח פלט Q. בבנייה נפוצה מחשבים tweak מתוך tagged hash של P ושל שורש עץ סקריפטים m, ואז Q=P+tG. אם אין עץ, ההודעה לגיבוב מכילה את P בלי שורש עץ; אין להחליף היעדר שורש ב־32 בתים אפסיים. המפתח הפנימי מיוצג כאן לפי מוסכמת x-only עם הרמת y זוגית. t מתקבל מפירוש הגיבוב כמספר, ונדרש להיות קטן מסדר החבורה n; Q אינו יכול להיות נקודת האינסוף.</p>
+<p>הנוסחה מחברת שתי דרכים להוצאה לאותה התחייבות ציבורית. מי שיודע סוד מתאים ל־Q יכול להשתמש במסלול המפתח. במסלול הסקריפט, המוציא חושף עלה ומסלול Merkle ומאפשר לצומת לבנות מחדש את ההתחייבות. העץ אינו עץ העסקאות של הבלוק: העלים והצמתים משתמשים בתגי גיבוב ייעודיים ובכללי שילוב אחרים.</p>
+<p>לשם דיוק, עלה מחושב עם התג TapLeaf מעל גרסת עלה ובתי הסקריפט עם קידומת אורכו. צומת משלב שני גיבובים בסדר לקסיקוגרפי עם התג TapBranch. הסדר הזה קובע את הבתים שיש לגבב; הוא אינו רשימת הוראות להרצת הסקריפט. ה־Control Block מכיל מידע על גרסת העלה, זוגיות מפתח הפלט, המפתח הפנימי והגיבובים לאורך הנתיב. הצומת בודק את ההתחייבות לפני שהוא מקבל את הסקריפט כאחד התנאים המורשים.</p>
+<p>במסלול מפתח רגיל העץ אינו נחשף. במסלול סקריפט נחשף המסלול הדרוש, ולא בהכרח כל המדיניות. זו הפחתת מידע, לא אנונימיות מלאה: סכומים, קשרי קלט־פלט ונתוני רשת עדיין יכולים לחשוף מידע. גם פלט Taproot אינו אומר בהכרח &quot;משתמש יחיד&quot; או &quot;Multisig&quot;.</p>
+</section><section id="ch19-tapscript" data-terms="tapscript"><h2>19.14 Tapscript והחשיבות של גרסאות</h2>
+<p><a class="term" data-term="tapscript" href="../glossary.html#glossary-tapscript">Tapscript</a> הוא מכלול כללי הסקריפט שהוגדר ב־BIP342 עבור מסלול הסקריפט הרלוונטי של Taproot. הוא משתמש בחתימות Schnorr ובכללים שונים בכמה נקודות מהמסלול הוותיק. בין היתר, OP_CHECKSIGADD מאפשר לצבור תוצאות של בדיקות חתימה, ואילו OP_CHECKMULTISIG הוותיק אינו הדרך לבטא שם את אותה מדיניות. <a class="ref" href="#ch19-ref-bip342" aria-label="מקור 10">[10]</a></p>
+<p>הדוגמה הרעיונית <code>&lt;A&gt; CHECKSIG &lt;B&gt; CHECKSIGADD OP_2 NUMEQUAL</code> מבקשת ששתי בדיקות יצליחו. הנתונים במחסנית צריכים להיות מסודרים עבור סדר צריכת החתימות; מפתח אינו &quot;מחפש&quot; את חתימתו בכל מקום. לצורך דוגמה זו יש להשתמש במפתחות ובחתימות לפי כללי Tapscript, לא להעתיק מפתחות דחוסים וחתימות DER מן המסלול הוותיק.</p>
+<p>גרסאות מאפשרות להוסיף יכולות בלי לטעון שכל צומת ישן כבר מבין אותן. מכאן נובעת חובה הנדסית: תוכנה שמפרשת את כל הפלטים כאילו היו P2PKH עלולה לתת למשתמש תמונה שגויה של תנאי ההוצאה. גם תמיכה בכתובת bc1p אינה מספיקה; ארנק צריך להבין את מדיניות הפלט, גזירת המפתח והודעת החתימה הרלוונטית.</p>
+<p>ב־Bitcoin Core נקודת הקריאה המרכזית היא VerifyScript, שמסדרת את מסלולי האימות ומפעילה EvalScript ונתיבי witness לפי ההקשר והדגלים. קריאה של switch יחיד על opcodes אינה מספיקה כדי לשחזר את כללי הפרוטוקול. בפרקי Core נחזור אל הקשרים שבין הפונקציות.</p>
+<p><code>OP_RETURN</code> מסמן פלט שאינו ניתן להוצאה ומשמש לעיתים לאחסון נתונים; ב־Bitcoin Core v30.0 ברירת המחדל של <code>-datacarriersize</code> עלתה ל־100,000, ומדיניות ההפצה מתירה כמה פלטי OP_RETURN בעסקה. זוהי <em>מדיניות</em> של תוכנה, לא שינוי בכלל הקונצנזוס. Inscriptions של Ordinals מאחסנות נתונים במסלול ה־witness של Taproot, שאינו זהה ל־OP_RETURN; הוויכוח על אחסון נתונים משלב שאלות עומס, תמריצים ומדיניות בלי לשנות את משמעות הבלוק התקף. <a class="ref" href="#ch19-ref-core30-release" aria-label="מקור 12">[12]</a></p>
+</section><section id="ch19-review" data-terms=""><h2>19.15 טעויות נפוצות וגבולות אבטחה</h2>
+<p><strong>&quot;הכתובת עברה בדיקה, לכן היא שייכת לנמען&quot;.</strong> בדיקת קידוד אינה אימות זהות. השוו את הנמען והסכום בערוץ או במכשיר שעליו אתם סומכים, בהתאם למודל האיום. בדיקת ארבעה תווים ראשונים בלבד אינה תחליף לאימות היעד.</p>
+<p><strong>&quot;יש לי Seed ולכן יש לי כל מה שצריך&quot;.</strong> במסלולי סקריפט ייתכן שנדרשים גם מפתחות שותפים, מבנה מדיניות, נתיב עץ וסדר גזירה. פרטי השחזור תלויים בארנק. גיבוי צריך להיבדק מול פלטים שנוצרו בפועל, ולא רק להיראות כמו רשימת מילים סבירה.</p>
+<p><strong>&quot;צומת אינו מצפין, לכן אין כאן קריפטוגרפיה&quot;.</strong> ההרשאה מבוססת על חתימות וגיבובים. המטרה העיקרית כאן היא אימות ציבורי של הוצאה, לא הסתרת תוכן העסקה. שקיפות הסקריפט אינה מגלה כשלעצמה את המפתח הפרטי.</p>
+<p><strong>&quot;אם המחסנית הצליחה, העסקה תקפה&quot;.</strong> חסרות עדיין בדיקות UTXO, סכומים, זמני הבשלה, מבנה והקשר שרשרת. גם תוצאה שעוברת קונצנזוס עשויה להידחות ממאגר העסקאות של צומת לפי מדיניותו. אין להסיק דחיית בלוק רק מדחיית relay.</p>
+<p>למדיניות הוצאה מורכבת, <strong>Miniscript</strong> היא שפה מוגבלת לייצוג ולניתוח של תנאי Script, עם מיפוי לתסריט ולבדיקות תכונות. היא אינה כלל קונצנזוס חדש; מתכנן משמורת צריך לשמור את התיאור והנתיבים לצד הסודות. <a class="ref" href="#ch19-ref-miniscript-site" aria-label="מקור 13">[13]</a></p><p>חלק מ־opcodes ההיסטוריים, כגון <code>OP_CAT</code>, הושבתו; הצעות להחזרת יכולות או להוספת <code>OP_CHECKTEMPLATEVERIFY</code> מבקשות לאפשר <em>covenants</em> — תנאים שמגבילים גם את צורת העסקה העתידית. אלה הצעות ושינויי כללים אפשריים, לא יכולות פעילות של Mainnet בעת גרסת הייחוס של הספר. <a class="ref" href="#ch19-ref-bip119" aria-label="מקור 14">[14]</a></p>
+</section><section id="ch19-exercises" data-terms=""><h2>19.16 תרגילים ומפת מעבר</h2>
+<ol>
+<li>מדוע P2PKH משתמש ב־DUP לפני HASH160? <strong>פתרון:</strong> בלי העותק לא יישאר המפתח הציבורי המקורי ל־CHECKSIG.</li>
+<li>פלט מתחיל ב־00 14 ואחריו 20 בתים. האם 0x14 הוא סכום או גרסה? <strong>פתרון:</strong> זהו אורך דחיפת התוכנית; הגרסה היא 0. הסכום נמצא בשדה אחר של הפלט.</li>
+<li>למה מותר לפענח כתובת Bech32 שכולה באותיות גדולות, אך אסור להמיר רק חצי ממנה לגדולות? בדקו זאת במעבדה והסבירו את כלל הקידוד.</li>
+<li>בעל פלט P2SH מחזיק חתימה ומפתח אחד אך איבד את ה־redeemScript. מדוע אי אפשר בהכרח לשחזר את התנאי מן הכתובת? קשרו לעמידות בפני מציאת קדם־תמונה.</li>
+<li>שנו את תוכנית witness בדוגמה, קודדו מחדש וחשבו Checksum תקין. מה הניסוי מלמד על ההבדל בין שגיאת העתקה לבין תוקף שבוחר כתובת?</li>
+<li>תכננו על נייר מדיניות &quot;שני שותפים עכשיו, או מפתח התאוששות אחרי זמן&quot;. רשמו אילו נתונים צריכים להישמר. אין לשלוח כספים למימוש לא מבוקר של המדיניות.</li>
+</ol>
+<p>כעת ידוע לנו היכן יושבים תנאי ההוצאה ואילו נתונים מגיעים אל בודק החתימה. <a href="20-bitcoin-signing.html">בפרק הבא</a> נפרק את הקופסה האחרונה: כיצד המערכת הופכת עסקה והקשר קלט למסר מדויק של 32 בתים שעליו מופעל אלגוריתם החתימה.</p>
+</section><section id="ch19-sources" data-terms=""><h2>מקורות והעמקה</h2><p>סקירת המקורות לפרק תועדה ב־18.10.2026; תאריך בדיקה מאוחר יותר מופיע ליד מקור שנוסף לאחר מכן. ההפניות תומכות בטענות הסמוכות להן; קטעי קוד חיצוניים מסומנים ומיוחסים בנפרד. יתר הדוגמאות, התרשימים והתרגילים מקוריים. אין בפרק נתוני שוק חיים.</p><ol><li id="ch19-ref-core30-interpreter"><a dir="auto" href="https://github.com/bitcoin/bitcoin/blob/v30.0/src/script/interpreter.cpp" rel="noreferrer">Bitcoin Core v30.0 — src/script/interpreter.cpp</a><span class="source-note">Bitcoin Core contributors · v30.0 · נבדק: 2026-10-18</span><span class="source-note">EvalScript, VerifyScript, SignatureHash ובודקי ECDSA/Schnorr. נקודות כניסה וקטעים רלוונטיים, לא ביקורת קוד מלאה. תג ייחוס, לא טענה לגרסה האחרונה. מקור ברישיון MIT; קוד המעבדה מקורי.</span></li><li id="ch19-ref-core30-base58"><a dir="auto" href="https://github.com/bitcoin/bitcoin/blob/v30.0/src/base58.cpp" rel="noreferrer">Bitcoin Core v30.0 — src/base58.cpp</a><span class="source-note">Bitcoin Core contributors · v30.0 · נבדק: 2026-10-18</span><span class="source-note">Base58Check: גרסה, checksum ואפסים מובילים. תג ייחוס, לא טענה לגרסה האחרונה. מקור ברישיון MIT; קוד המעבדה מקורי.</span></li><li id="ch19-ref-bip16"><a dir="auto" href="https://github.com/bitcoin/bips/blob/master/bip-0016.mediawiki" rel="noreferrer">BIP16: Pay to Script Hash</a><span class="source-note">Bitcoin BIPs contributors · 2012 · נבדק: 2026-10-18</span><span class="source-note">תבנית P2SH, בדיקת redeemScript ו־push-only.</span></li><li id="ch19-ref-bip141"><a dir="auto" href="https://github.com/bitcoin/bips/blob/master/bip-0141.mediawiki" rel="noreferrer">BIP141: Segregated Witness (Consensus layer)</a><span class="source-note">Bitcoin BIPs contributors · Specification accessed 2026-10-18 · נבדק: 2026-10-18</span><span class="source-note">נבדקו הגדרות txid/wtxid, witness ומשקל. מבנה התחייבות בבלוק מופנה לפרק 21; המעבדה אינה מאמתת Script.</span></li><li id="ch19-ref-bip173"><a dir="auto" href="https://github.com/bitcoin/bips/blob/master/bip-0173.mediawiki" rel="noreferrer">BIP173: Base32 address format for native witness outputs</a><span class="source-note">Bitcoin BIPs contributors · 2017 · נבדק: 2026-10-18</span><span class="source-note">קידוד Bech32, קבועים ווקטור P2WPKH; BSD-2-Clause.</span></li><li id="ch19-ref-bip350"><a dir="auto" href="https://github.com/bitcoin/bips/blob/master/bip-0350.mediawiki" rel="noreferrer">BIP350: Bech32m format for v1+ witness addresses</a><span class="source-note">Bitcoin BIPs contributors · 2020 · נבדק: 2026-10-18</span><span class="source-note">התאמת גרסה למשפחת checksum ווקטורי בדיקה; BSD-2-Clause.</span></li><li id="ch19-ref-bip65"><a dir="auto" href="https://github.com/bitcoin/bips/blob/master/bip-0065.mediawiki" rel="noreferrer">BIP65: OP_CHECKLOCKTIMEVERIFY</a><span class="source-note">Bitcoin BIPs contributors · 2014 · נבדק: 2026-10-18</span><span class="source-note">הקשר בין Script, סוג זמן ו־nLockTime.</span></li><li id="ch19-ref-bip112"><a dir="auto" href="https://github.com/bitcoin/bips/blob/master/bip-0112.mediawiki" rel="noreferrer">BIP112: CHECKSEQUENCEVERIFY</a><span class="source-note">Bitcoin BIPs contributors · 2015 · נבדק: 2026-10-18</span><span class="source-note">תנאי sequence ב־Script והקשר ל־BIP68.</span></li><li id="ch19-ref-bip341"><a dir="auto" href="https://github.com/bitcoin/bips/blob/master/bip-0341.mediawiki" rel="noreferrer">BIP341: Taproot: SegWit version 1 spending rules</a><span class="source-note">Bitcoin BIPs contributors · 2020 · נבדק: 2026-10-18</span><span class="source-note">מפתח פלט, התחייבות מסלול, SigMsg וכללי חתימה.</span></li><li id="ch19-ref-bip342"><a dir="auto" href="https://github.com/bitcoin/bips/blob/master/bip-0342.mediawiki" rel="noreferrer">BIP342: Validation of Taproot Scripts</a><span class="source-note">Bitcoin BIPs contributors · 2020 · נבדק: 2026-10-18</span><span class="source-note">Tapscript, CHECKSIGADD והרחבת הודעת החתימה.</span></li><li id="ch19-ref-openssl-default-provider"><a dir="auto" href="https://docs.openssl.org/3.0/man7/OSSL_PROVIDER-default/" rel="noreferrer">OSSL_PROVIDER-default</a><span class="source-note">OpenSSL · 2023 · נבדק: 2026-10-30</span><span class="source-note">RIPEMD160 נוסף ל־default provider ב־OpenSSL 3.0.7; הטענה שכל OpenSSL 3 דורש Legacy אינה נכונה.</span></li><li id="ch19-ref-core30-release"><a dir="auto" href="https://bitcoincore.org/en/releases/30.0/" rel="noreferrer">Bitcoin Core 30.0 release notes</a><span class="source-note">Bitcoin Core · 2025-10 · נבדק: 2026-10-30</span><span class="source-note"></span></li><li id="ch19-ref-miniscript-site"><a dir="auto" href="https://bitcoin.sipa.be/miniscript/" rel="noreferrer">Miniscript</a><span class="source-note">Pieter Wuille et al. · 2023 · נבדק: 2026-10-30</span><span class="source-note"></span></li><li id="ch19-ref-bip119"><a dir="auto" href="https://bips.dev/119/" rel="noreferrer">BIP 119: CHECKTEMPLATEVERIFY</a><span class="source-note">Bitcoin Improvement Proposals · 2020 · נבדק: 2026-10-30</span><span class="source-note"></span></li></ol></section></div><aside class="rail"><details open><summary>בפרק הזה</summary><ol><li><a href="#ch19-condition">19.1 פלט הוא סכום עם תנאי הוצאה</a></li><li><a href="#ch19-stack">19.2 מכונת מחסנית: נתונים והוראות</a></li><li><a href="#ch19-p2pkh">19.3 P2PKH: מעקב אחר כל צעד</a></li><li><a href="#ch19-trace-lab">19.4 מעבדה: לראות את המחסנית בלי להעמיד פנים שזה צומת</a></li><li><a href="#ch19-address">19.5 כתובת היא הוראת בנייה לארנק</a></li><li><a href="#ch19-base58">19.6 Base58Check: מהגיבוב למחרוזת</a></li><li><a href="#ch19-p2sh">19.7 P2SH: התחייבות לתוכנית</a></li><li><a href="#ch19-witness">19.8 SegWit: תוכנית גרסה ונתוני עדות</a></li><li><a href="#ch19-bech32">19.9 Bech32 ו־Bech32m: גרסה, רשת ובדיקת שגיאות</a></li><li><a href="#ch19-address-lab">19.10 מעבדה: כתובת אל בתים ובחזרה</a></li><li><a href="#ch19-multisig">19.11 כמה מפתחות: מדיניות m מתוך n</a></li><li><a href="#ch19-timelocks">19.12 תנאי זמן שהפלט עצמו דורש</a></li><li><a href="#ch19-taproot">19.13 Taproot: מפתח פלט ושני מסלולי הוצאה</a></li><li><a href="#ch19-tapscript">19.14 Tapscript והחשיבות של גרסאות</a></li><li><a href="#ch19-review">19.15 טעויות נפוצות וגבולות אבטחה</a></li><li><a href="#ch19-exercises">19.16 תרגילים ומפת מעבר</a></li><li><a href="#ch19-sources">מקורות והעמקה</a></li></ol></details><div class="notes live"></div></aside></div><footer class="cfoot"><button class="done" data-complete="19" aria-pressed="false">לסמן שקראתי</button><a class="next" href="20-bitcoin-signing.html"><small>הפרק הבא</small>חתימת עסקת Bitcoin</a><a class="prev" href="18-transactions.html">הפרק הקודם: עסקאות ו־UTXO</a></footer></article><script type="application/json" id="terms">{"bitcoin-script": {"h": "שפת תנאי ההוצאה", "e": "Bitcoin Script", "d": "שפת מחסנית שמגדירה תנאים להוצאת פלט; תוצאתה היא חלק מאימות העסקה."}, "stack-machine": {"h": "מכונת מחסנית", "e": "Stack Machine", "d": "מודל ביצוע שבו הוראות צורכות ומייצרות פריטים בראש מחסנית."}, "opcode": {"h": "קוד הוראה", "e": "Opcode", "d": "ערך בינארי שמזהה פעולה במכונת הביצוע; משמעותו תלויה בשפה ובגרסה."}, "p2pkh": {"h": "תשלום לגיבוב מפתח ציבורי", "e": "P2PKH", "d": "תבנית פלט שדורשת מפתח המתאים ל־HASH160 קבוע וחתימה תקפה תחתיו."}, "bitcoin-address": {"h": "כתובת Bitcoin", "e": "Bitcoin Address", "d": "קידוד שבו ארנק משתמש לבניית תבנית פלט מוכרת; אינו בהכרח מפתח ציבורי או זהות."}, "base58check": {"h": "קידוד בסיס 58 עם בדיקת שגיאות", "e": "Base58Check", "d": "קידוד נתונים עם גרסה וארבעה בתי Checksum, תוך שימור אפסים מובילים."}, "p2sh": {"h": "תשלום לגיבוב סקריפט", "e": "P2SH", "d": "תבנית פלט שמתחייבת ל־HASH160 של תוכנית הוצאה הנחשפת בעת ההוצאה."}, "redeem-script": {"h": "סקריפט פדיון", "e": "Redeem Script", "d": "התוכנית שהגיבוב שלה ננעל בפלט P2SH; נחוצה להוכחת ההוצאה."}, "witness-program": {"h": "תוכנית עדות", "e": "Witness Program", "d": "גרסה ותוכנית בתים בפלט, המקבלות משמעות מיוחדת לפי כללי witness."}, "p2wsh": {"h": "תשלום לגיבוב סקריפט ב־witness", "e": "P2WSH", "d": "תוכנית witness בגרסה 0 ובאורך 32 בתים, המתחייבת ל־SHA256 של witnessScript."}, "bech32": {"h": "קידוד כתובות עדות מגרסה 0", "e": "Bech32", "d": "קידוד עם חלק קריא, קבוצות של חמש סיביות ושישה תווי בדיקת שגיאות."}, "bech32m": {"h": "קידוד כתובות עדות מגרסאות 1–16", "e": "Bech32m", "d": "וריאנט Bech32 עם קבוע Checksum אחר; משפחת הקידוד חייבת להתאים לגרסת witness."}, "multisig": {"h": "ריבוי חתימות", "e": "Multisig", "d": "מדיניות הדורשת חתימות מכמה מפתחות, כגון שתיים מתוך שלוש; אינה חלוקת סכום בין מפתחות."}, "taproot": {"h": "טאפרוט", "e": "Taproot", "d": "כללי פלט witness מגרסה 1 עם מפתח פלט בן 32 בתים ומסלולי הוצאה באמצעות מפתח או סקריפט."}, "tapscript": {"h": "סקריפט טאפרוט", "e": "Tapscript", "d": "כללי Script של BIP342 למסלול הסקריפט הרלוונטי של Taproot, לרבות חתימות Schnorr."}}</script></main>
+<dialog id="menu" aria-label="כל הפרקים"></dialog>
+<dialog id="search" aria-label="חיפוש"><form method="dialog"><label class="sr" for="q">חיפוש בספר</label><input id="q" type="search" placeholder="מושג, ביטוי או שם" autocomplete="off"><button>סגירה</button></form><div class="hits" aria-live="polite"></div></dialog>
+<div class="toast" role="status"></div><div class="pop" hidden></div><script src="../assets/chapters.js" defer></script><script src="../assets/app.js" defer></script></body></html>

@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl" data-root="../"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>מפתחות וחתימות דיגיטליות | הנדסת מערכות קריפטו</title><meta name="description" content="מה בדיוק נחתם וכיצד בודקים: מסלול מלא מהוראת תשלום מקודדת לחתימה ציבורית, לפני לימוד עקומים."><meta property="og:title" content="מפתחות וחתימות דיגיטליות | הנדסת מערכות קריפטו"><meta property="og:description" content="מה בדיוק נחתם וכיצד בודקים: מסלול מלא מהוראת תשלום מקודדת לחתימה ציבורית, לפני לימוד עקומים."><meta name="theme-color" content="#1a1846"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%231a1846' d='M0 0h32v32H0z'/%3E%3Cpath fill='%238f9bff' d='M5 5h6v6H5zM21 5h6v6h-6zM13 13h6v6h-6zM5 21h6v6H5z'/%3E%3Cpath fill='%23ffd23f' d='M13 5h6v6h-6zM21 21h6v6h-6z'/%3E%3C/svg%3E"><link rel="stylesheet" href="../assets/style.css">
+<script>try{if(localStorage.getItem('ce:sheet')==='dark')document.documentElement.dataset.sheet='dark'}catch(e){}</script></head>
+<body data-view="chapter"><a class="skip" href="#main">דילוג לתוכן</a>
+<header class="top"><a class="brand" href="../index.html">הנדסת מערכות קריפטו</a><span class="now"></span><nav><a href="../glossary.html">מילון</a><button data-open="menu">כל הפרקים</button><button data-open="search" aria-keyshortcuts="Control+K Meta+K">חיפוש</button></nav><div class="progress"></div></header>
+<main id="main"><article id="chapter" data-chapter="12"><header class="chead"><p class="part">פרק 12, מתמטיקה וקריפטוגרפיה</p><h1>מפתחות וחתימות דיגיטליות</h1><p class="lead">מה בדיוק נחתם וכיצד בודקים: מסלול מלא מהוראת תשלום מקודדת לחתימה ציבורית, לפני לימוד עקומים.</p>
+<div class="brief"><div><h2>בסיום הפרק תוכלו</h2><ul><li>לתאר KeyGen, Sign ו־Verify ואת מודל הזיוף</li><li>לזהות בדיוק את הבתים וההקשר הנחתמים</li><li>לממש ולבדוק חתימת Lamport חד־פעמית לימודית</li><li>להפריד אימות חתימה ממניעת replay והרשאה</li></ul></div><div><h2>לפני שמתחילים</h2><p><a href="05-data-structures.html">5. מבני נתונים ומצב מתמשך</a><a href="10-hashes.html">10. פונקציות Hash ו־Commitments</a><a href="11-randomness.html">11. אקראיות וגזירת מפתחות</a></p><p class="facts">17 דקות קריאה. טיוטה ערוכה, מהדורה 0.1. סקירת מקורות: 18.10.2026.</p></div></div></header><div class="body"><div class="txt sheet"><section id="ch12-goal" data-terms="digital-signature"><h2>12.1 ראיה ציבורית שמקורה בסוד פרטי</h2>
+<p>אימות חתימה תמיד קשור לשלישייה: מפתח ציבורי, הודעה וחתימה. יש מנגנונים שבהם אפשר למצוא מפתח ציבורי אחר שהופך חתימה נתונה לתקינה, או לשנות מפתח וחתימה יחד בלי לדעת את הסוד המקורי. זהו סוג של <em>key substitution</em> או <em>related-key</em> בהתאם למודל המדויק. ב־BIP 340 המפתח הציבורי נכלל בקלט לאתגר החתימה כדי לחסום מתקפות related-key הנובעות משינוי אדיטיבי של מפתח; אין לבלבל זאת עם הטענה שכל חתימה בעולם מחייבת מעצמה זהות אנושית.<a class="ref" href="#ch12-ref-bip340" aria-label="מקור 5">[5]</a></p>
+<p><a class="term" data-term="digital-signature" href="../glossary.html#glossary-digital-signature">חתימה דיגיטלית</a> היא מנגנון שמאפשר לבעל סוד להפיק ערך עבור הודעה, ולמי שמחזיק במפתח הציבורי לבדוק את התאמתו בלי לקבל את יכולת החתימה. השאיפה היא שגם מי שראה חתימות תקינות לא יוכל ליצור ביעילות חתימה מתקבלת על הודעה חדשה שלא נחתמה עבורו.</p>
+<p>נחזור לדנה שמורה לשלם 70 יחידות. אין צורך להסתיר את הסכום מכל משתתף כדי למנוע ממנו לשנותו ל־90. צריך לקשור את ההוראה למפתח שמותר לו לאשר תשלום, ולבדוק שההרשאה הזאת מתאימה למצב החשבון. החתימה מספקת את הקשר הקריפטוגרפי; מערכת התשלומים מספקת את כללי ההרשאה.</p>
+<p>האנלוגיה לחותמת אישית מוגבלת: צילום של חותמת על נייר עשוי להספיק כדי להעתיקה למסמך אחר. חתימה דיגיטלית תקינה נבדקת ביחס להודעה המסוימת. העתקת אותם בתי חתימה להודעה אחרת אמורה להיכשל. לעומת זאת, העתקת ההודעה והחתימה יחד נותנת עדיין זוג תקין, ולכן אינה מונעת שימוש חוזר.</p>
+<p>המפתח הציבורי אינו צריך להיות סודי. להפך, היכולת להציגו למאמתים רבים בלי לתת להם יכולת חתימה היא תכונה מרכזית. אך צריך לדעת שזהו המפתח הנכון. אם התוקף מחליף גם הודעה, גם חתימה וגם מפתח, הוא יכול להציג שלישייה תקינה משלו. אין באימות המקומי לבדו הוכחה לשייכות המפתח לדנה.</p>
+<p>גם תוכן אמיתי אינו מובטח. בעל מפתח יכול לחתום על מחיר שגוי, חוזה זדוני או שתי הוראות סותרות. המנגנון אינו בודק כוונה, עובדות או הבנה אנושית. זו הסיבה שבפרוטוקול נכסים נצטרך גם חוקים דטרמיניסטיים וגם סדר מוסכם, כפי שנלמד בפרק 7.</p>
+</section><section id="ch12-interface" data-terms=""><h2>12.2 שלושת הממשקים והגדרת האיום</h2>
+<p>נגדיר <bdi dir="ltr">KeyGen → (sk,pk)</bdi>, ‏<bdi dir="ltr">Sign(sk,m) → σ</bdi> ו־<bdi dir="ltr">Verify(pk,m,σ) → true/false</bdi>. ‏sk הוא מפתח פרטי, pk ציבורי, m הודעה ו־σ חתימה. יצירת המפתח תלויה באקראיות ובפרמטרים; פעולת החתימה עשויה להיות דטרמיניסטית או להשתמש באקראיות נוספת בהתאם למנגנון.</p>
+<p>נכונות דורשת שחתימה שהופקה כדין תעבור אימות תחת הזוג המתאים. אבטחה דורשת יותר: יריב שיודע pk ויכול לבקש חתימות על הודעות שבחר לא אמור להצליח לזייף הודעה חדשה. מודל זה נקרא אי־זיוף קיומי מול התקפת הודעות נבחרות, EUF-CMA. &quot;קיומי&quot; אומר שמספיק ליריב למצוא הודעה חדשה אחת, לא דווקא הודעה שהמגן בחר עבורו.</p>
+<p>מספר הבקשות המותר הוא חלק מהמנגנון. חתימה רב־פעמית אמורה לעמוד בבקשות רבות לפי גבולותיה; חתימה חד־פעמית נותנת הבטחה תחת שימוש יחיד. לא נבחן מנגנון חד־פעמי כאילו הוא נועד לאלפי חתימות ואז נקרא לשימוש השגוי &quot;שבירת האלגוריתם&quot;.</p>
+<p>יש הגדרה חזקה יותר שמבקשת למנוע גם יצירת חתימה חדשה עבור הודעה שכבר נחתמה. ההבחנה חשובה כאשר מערכת מזהה פעולה לפי בתי החתימה עצמה. אי־זיוף של הודעה חדשה אינו בהכרח ייחודיות של ייצוג החתימה, ונחזור לכך בסעיף על malleability.</p>
+<p>מבחינת API, פרמטרים אינם רק שמות. מאמת צריך לדעת את משפחת האלגוריתם, הגרסה, הקידוד והמשמעות של מפתח נתון. רצף בן 32 בתים יכול להיות seed, סקלר, מפתח ציבורי מקודד או תקציר, בהתאם למפרט. הטיפוס bytes אינו אומר כיצד מותר להשתמש בו.</p>
+</section><section id="ch12-prehash" data-terms=""><h2>12.3 חתימה על הודעה לעומת חתימה על תקציר</h2>
+<p>במנגנונים רבים יש שלב גיבוב כחלק מן החתימה. יש ממשקים שמקבלים הודעה ומבצעים אותו בפנים, ויש שמקבלים תקציר או משתמשים במצב prehash מוגדר. אין להחליט מראש שצריך לגבב ואז להעביר לכל פונקציה ששמה sign: ייתכן שהיא תגַבב שוב, או שהמפרט משתמש במבנה אחר.</p>
+<p>נבדיל בין <strong>הודעת היישום</strong>, כגון הוראת תשלום, <strong>קידוד החתימה</strong>, שהוא רצף הבתים שקושר שדות והקשר, ו<strong>הקלט המתמטי</strong> שבו משתמש האלגוריתם. שלושתם קשורים אך אינם אותו אובייקט. הביטוי &quot;חותמים על העסקה&quot; קצר מכדי לקבוע מה באמת נעשה.</p>
+<p>במעבדה שלנו נגדיר במפורש <bdi dir="ltr">d=SHA256(signature_tag∥encoded_payment)</bdi> ונחתום על 256 ביטי d. זו הגדרה של פרוטוקול לימודי, לא כלל לכל שיטת חתימה. כשנגיע ל־ECDSA ול־Schnorr נבדוק כיצד התקציר, ההקשר ופרמטרים נוספים משתלבים באלגוריתם המסוים.</p>
+<p>אם יריב יכול להכין מראש שתי הודעות שונות עם אותו תקציר ולהביא לחתימה על אחת, הוא עשוי להעביר את החתימה לשנייה במבנה שבו רק התקציר קובע. לכן הבחירה בגיבוב והקידוד שלפניו הן חלק מאבטחת החתימה. אין די בכך שהפעולה האסימטרית עצמה נחשבת קשה לזיוף.</p>
+<p>מצבי prehash אינם בהכרח שקולים להפעלת מצב רגיל על הודעה שהיא תקציר. למשל RFC 8032 מגדיר וריאנטים עם הקשר ו־prehash כחלק מהאלגוריתם. ההפניה נועדה להמחיש צורך במפרט מדויק; איננו מלמדים עדיין את חשבון העקומים של EdDSA. <a class="ref" href="#ch12-ref-rfc8032" aria-label="מקור 1">[1]</a></p>
+</section><section id="ch12-bytes" data-terms=""><h2>12.4 דוגמה מלאה: 70 בתי הוראת תשלום</h2>
+<p>נגדיר פורמט בדיוני בשם CB-PAY-v1. כל השלמים מקודדים ב־big-endian ללא סימן. המקבל הוא מזהה קבוע בן 32 בתים, שאינו כתובת Bitcoin. הסכום הוא מספר חיובי של יחידות שלמות, לא מספר נקודה צפה. expiry הוא גבול זמן יישומי ביחידות שהמערכת תגדיר, ולא שעון שהחתימה מספקת.</p>
+<div class="scroll" tabindex="0"><table><thead><tr><th>היסט בבתים</th><th>שדה</th><th>אורך</th><th>דוגמה</th></tr></thead><tbody>
+<tr><td><bdi dir="ltr">0–9</bdi></td><td>תג ASCII וסיומת אפס</td><td>10</td><td>CB-PAY-v1 ואז 00</td></tr>
+<tr><td><bdi dir="ltr">10–13</bdi></td><td>מזהה רשת</td><td>4</td><td><bdi dir="ltr">00 00 00 07</bdi></td></tr>
+<tr><td><bdi dir="ltr">14–45</bdi></td><td>מזהה מקבל</td><td>32</td><td>הבית 11 חוזר 32 פעמים</td></tr>
+<tr><td><bdi dir="ltr">46–53</bdi></td><td>סכום</td><td>8</td><td>00 00 00 00 00 00 00 46, כלומר 70</td></tr>
+<tr><td><bdi dir="ltr">54–61</bdi></td><td>מספר רצף</td><td>8</td><td><bdi dir="ltr">00 00 00 00 00 00 00 03</bdi></td></tr>
+<tr><td><bdi dir="ltr">62–69</bdi></td><td>מועד תפוגה</td><td>8</td><td>00 00 00 00 00 00 03 e8, כלומר 1,000</td></tr>
+</tbody></table></div>
+<p>הקלט ל־SHA-256 במעבדה הוא עשרת הבתים של CB-SIG-v1 עם סיומת אפס, ואחריהם 70 הבתים שבטבלה: בסך הכול 80 בתים לפני ריפוד SHA-256. התג החיצוני מבדיל את תפקיד הגיבוב, והתג הפנימי מזהה את פורמט ההוראה. שניהם ציבוריים וקבועים במפרט.</p>
+<p>דנה צריכה לראות סכום, יעד ורשת שנגזרו מאותם שדות שהמקודד הולך לחתום. תצוגה ששואבת יעד ממקור אחד וקוד שחותם על יעד ממקור אחר יכולה להפיק חתימה תקינה על פעולה שלא הובנה. במכשיר חומרה, גבול האמון של המסך ומסלול הבתים אל החתימה חשוב לא פחות מאחסון הסוד.</p>
+<p>הדוגמה אינה כוללת את כל מה שמערכת תשלומים צריכה: אין בה מזהה שולח חתום, בחירת חשבון לפי מפתח או החלפת מפתחות. במערכת מלאה צריך לקשור את המפתח לחשבון שמחויב ולפרש את כל השדות לפי כללים מוסכמים. המעבדה בודקת את קשר ההודעה לחתימה בלבד.</p>
+</section><section id="ch12-one-bit" data-terms=""><h2>12.5 חתימה על ביט אחד באמצעות גיבוב</h2>
+<p>נבנה חתימה שאפשר להבין בלי עקומים. נבחר שני סודות אקראיים בלתי תלויים x₀,x₁, ונפרסם y₀=F(x₀), ‏y₁=F(x₁), כאשר F היא פונקציה שקשה למצוא לה מקור. במעבדה נגדיר F(x)=SHA256(0x00∥x). כדי לחתום על ביט 0 חושפים x₀; כדי לחתום על 1 חושפים x₁.</p>
+<p>המאמת אינו מפענח דבר. אם נטען שהביט הוא b, הוא מחשב F של הסוד שנחשף ומשווה ל־yᵦ שבמפתח הציבורי. חשיפת x₀ אינה אמורה לתת יכולת לחשב x₁. לכן מי שקיבל חתימה על 0 אינו אמור להפוך אותה לחתימה על 1, בהנחות הקושי והאקראיות המתאימות.</p>
+<p>זו דוגמה שבה חתימה מכילה ממש חומר שהיה סודי קודם. אין כלל שאומר &quot;חתימה לעולם אינה חושפת שום ביט מן המפתח&quot;; הכלל הוא שמה שנחשף לא ייתן את יכולת הזיוף שהמנגנון אמור למנוע במסגרת השימוש המותר. לאחר חשיפת שני הסודות, אותה מסגרת כבר אינה מתקיימת.</p>
+<p>האנלוגיה היא שני קופונים שמורים, אחד עבור כל תשובה, כאשר הציבור מכיר מראש רק את טביעותיהם. מסירת הקופון המתאים מוכיחה התאמה לטביעה. היא אינה מאפשרת להדפיס את הקופון האחר, אך מסירת שניהם נותנת למקבל את כל מה שצריך לשתי התשובות.</p>
+</section><section id="ch12-lamport" data-terms="one-time-signature"><h2>12.6 ממפתח לביט אחד לחתימת הודעה</h2>
+<p><a class="term" data-term="one-time-signature" href="../glossary.html#glossary-one-time-signature">חתימה חד־פעמית</a> מאפשרת לחתום בבטחה במסגרת שימוש יחיד במפתח. במבנה זוגות הסודות המכונה בדרך כלל חתימת Lamport, יוצרים זוג עצמאי לכל מיקום ביט. עבור תקציר בן 256 ביטים יש 256 זוגות, כלומר 512 סודות. המפתח הציבורי מכיל את התקצירים של כולם. הערות הקורס של MIT מציגות את מבנה הביט האחד ואת הרחבתו. <a class="ref" href="#ch12-ref-mit-signatures" aria-label="מקור 2">[2]</a></p>
+<p>נסמן xᵢ,₀ ו־xᵢ,₁ את הסודות במיקום i, ואת yᵢ,ᵦ=F(xᵢ,ᵦ) כערכים הציבוריים. לאחר קידוד ההודעה וגיבובה נקבל ביטים d₀ עד d₂₅₅. החתימה היא הרשימה <bdi dir="ltr">σ=(x₀,d₀, x₁,d₁, …, x₂₅₅,d₂₅₅)</bdi>. בכל זוג נחשף בדיוק הסוד שבוחר ביט התקציר.</p>
+<p>כדי לאמת, מחשבים שוב את d מן ההודעה, ואז דורשים לכל i ש־<bdi dir="ltr">F(σᵢ)=yᵢ,dᵢ</bdi>. אם אחת ההשוואות נכשלת, כל החתימה נדחית. אין צורך במפתח הפרטי, ואין תהליך שמנסה לשחזר את ההודעה מתוך החתימה; ההודעה מגיעה כקלט נפרד.</p>
+<p>אם כל סוד ותקציר הם 32 בתים, המפתח הפרטי הגולמי תופס <bdi dir="ltr">512·32=16,384</bdi> בתים, והמפתח הציבורי אותו גודל. החתימה מכילה <bdi dir="ltr">256·32=8,192</bdi> בתים. אלו גדלים של נתונים בינאריים בלי תקורת אובייקטים, קידוד או תוכנה. הם ממחישים שחתימה אינה חייבת להיות מספר קטן אחד.</p>
+<p>המבנה ההיסטורי של Lamport מ־1979 מדגים את רעיון החתימות מפונקציות חד־כיווניות, אך מציג ניסוח של בחירת תת־קבוצות שאינו זהה אחד־לאחד לקוד הזוגות כאן. נבחין בין מקור הרעיון לבין הווריאנט הלימודי הממומש. <a class="ref" href="#ch12-ref-lamport1979" aria-label="מקור 3">[3]</a></p>
+<p>טיעון האבטחה האינטואיטיבי הוא שלשינוי תקציר יש לפחות מיקום שבו צריך סוד שלא נחשף; ולשינוי הודעה בלי שינוי התקציר דרושה פגיעה בהנחת הגיבוב המתאימה. זה אינו ניתוח מלא של יתרון רב־יעדי או הוכחה כמותית לכל פרמטר. הגדלים שנבחרו אינם תחליף לניתוח כזה.</p>
+</section><section id="ch12-reuse" data-terms=""><h2>12.7 מדוע חד־פעמיות היא חלק מן האלגוריתם?</h2>
+<p>נחתום בטעות באותו מפתח על שני תקצירי צעצוע בני ארבעה ביטים: 0011 ו־0101. במיקום הראשון נחשף רק הסוד של 0; במיקום האחרון רק הסוד של 1; ובשני המיקומים האמצעיים נחשפו שתי האפשרויות. לכן ניתן להרכיב גם חתימות על דפוסי הביטים 0001 ו־0111, בלי לחשב מקור חדש של אף גיבוב.</p>
+<p>כאשר חותמים על Hash של הודעה, היריב עדיין צריך למצוא הודעה שהתקציר שלה מתאים לדפוס שהוא מסוגל לחתום עליו. לא כל הרכבה של ביטי תקציר היא מיד הודעה בעלת משמעות. ההבחנה הזאת מונעת הגזמה: שימוש חוזר פוגע בהבטחה, אך אין להסיק שחתימה שנייה תמיד חושפת מיד את כל המפתח.</p>
+<p>במודל שבו שני תקצירים עצמאיים ואחידים באורך n, ו־k מן המיקומים זהים ביניהם, הדליפה מאפשרת להרכיב 2ⁿ⁻ᵏ דפוסים. תקציר יעד אחיד מתאים למידע שנחשף בהסתברות 2⁻ᵏ. בממוצע על זוגות כאלה k קרוב ל־n/2, אך זהו תיאור הסתברותי, לא מספר קבוע לכל זוג. חתימות נוספות ממשיכות לחשוף אפשרויות.</p>
+<p>שמירה של דגל used בזיכרון יכולה למנוע טעות פשוטה במהלך אותה הרצה. היא אינה מונעת שחזור snapshot, יצירת עותק של האובייקט או שתי פעולות מקבילות שאינן מתואמות. במנגנון אמיתי בעל מצב צריך לשמר חד־פעמיות מול קריסה, גיבוי והפעלה מרובת תהליכים.</p>
+<p>חתימה חד־פעמית אינה בהכרח מגבילה מערכת שלמה להודעה אחת. אפשר לבנות מערכות שמשתמשות במפתחות חד־פעמיים שונים וקושרות אותם לשורש אמין, למשל באמצעות מבנה עץ מתאים. אך אז ניהול אינדקסים, אימות שיוך המפתח והבטחת אי־שימוש חוזר הם חלק מהפרוטוקול. הוספת עץ לבדה אינה מספיקה.</p>
+<p>המשפחה ההיסטורית ממשיכה מחתימות Lamport אל Winternitz one-time signatures, שמקטינות חתימות במחיר עבודה נוספת, ואל עצי Merkle שקושרים מפתחות חד־פעמיים לשורש אחד. XMSS הוא מנגנון מבוסס־מצב מן המשפחה; SLH-DSA, המבוסס על SPHINCS+, הוא מנגנון מבוסס־Hash ללא מצב חתימה מתמשך, שתוקנן ב־FIPS 205 בשנת 2024. המעבדה כאן אינה מימוש של אף תקן כזה, אך היא מציגה את רכיב החד־פעמיות שעליו נשענים חלק מהמבנים המתקדמים.<a class="ref" href="#ch12-ref-fips205" aria-label="מקור 4">[4]</a></p>
+<p>אפשר גם לגזור את 512 הסודות של מפתח Lamport מ־seed סודי קצר באמצעות פונקציה פסאודו־אקראית עם תווית נפרדת לכל אינדקס. כך אין צורך לשמור 16,384 בתים של סודות נפרדים, אבל המפתח הציבורי והחתימה עדיין גדולים; אבטחת כל הסודות תלויה כעת גם בשמירת ה־seed ובנכונות הגזירה. שחזור אותו seed לאותו אינדקס אינו מתיר שימוש חוזר באותו מפתח חד־פעמי.</p>
+</section><section id="ch12-code" data-terms=""><h2>12.8 מעבדה: מהבתים אל 256 בדיקות</h2>
+<p>המימוש הבא מקבל הודעה מקודדת, מוסיף תג חתימה, מחשב SHA-256 וקורא כל בית מן הביט המשמעותי ביותר לפחות משמעותי. יצירת המפתח משתמשת ב־secrets כדי לקבל 512 סודות בני 32 בתים. אין בקוד קובץ ארנק או התמדה; המפתחות זמניים לצורכי המעבדה.</p>
+<figure class="code-block"><div class="code-header"><span>lamport_lab.py</span><button type="button" data-copy aria-label="העתקת הקוד">להעתיק</button></div><pre><code class="language-python"><span class="tok-string">&quot;&quot;&quot;Educational one-time signatures. No durable state or production guarantees.&quot;&quot;&quot;</span>
+<span class="tok-keyword">import</span> hashlib
+<span class="tok-keyword">import</span> hmac
+<span class="tok-keyword">import</span> secrets
+
+PAYMENT_TAG = <span class="tok-string">b&quot;CB-PAY-v1\x00&quot;</span>
+SIGNATURE_TAG = <span class="tok-string">b&quot;CB-SIG-v1\x00&quot;</span>
+
+
+<span class="tok-keyword">def</span> uint(value, size):
+    <span class="tok-keyword">if</span> type(value) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> int <span class="tok-keyword">or</span> <span class="tok-keyword">not</span> <span class="tok-number">0</span> &lt;= value &lt; <span class="tok-number">1</span> &lt;&lt; (<span class="tok-number">8</span> * size):
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;unsigned integer outside field range&quot;</span>)
+    <span class="tok-keyword">return</span> value.to_bytes(size, <span class="tok-string">&quot;big&quot;</span>)
+
+
+<span class="tok-keyword">def</span> encode_payment(network, recipient, amount, sequence, expires):
+    <span class="tok-string">&quot;&quot;&quot;Fictional 70-byte payment format, not Bitcoin serialization.&quot;&quot;&quot;</span>
+    <span class="tok-keyword">if</span> type(recipient) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> bytes <span class="tok-keyword">or</span> len(recipient) != <span class="tok-number">32</span>:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;recipient must be 32 bytes&quot;</span>)
+    <span class="tok-keyword">if</span> type(amount) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> int <span class="tok-keyword">or</span> amount &lt;= <span class="tok-number">0</span>:
+        <span class="tok-keyword">raise</span> ValueError(<span class="tok-string">&quot;amount must be a positive integer&quot;</span>)
+    <span class="tok-keyword">return</span> (PAYMENT_TAG + uint(network, <span class="tok-number">4</span>) + recipient + uint(amount, <span class="tok-number">8</span>)
+            + uint(sequence, <span class="tok-number">8</span>) + uint(expires, <span class="tok-number">8</span>))
+
+
+<span class="tok-keyword">def</span> message_bits(message):
+    <span class="tok-keyword">if</span> type(message) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> bytes:
+        <span class="tok-keyword">raise</span> TypeError(<span class="tok-string">&quot;message must be bytes&quot;</span>)
+    digest = hashlib.sha256(SIGNATURE_TAG + message).digest()
+    <span class="tok-keyword">return</span> tuple((byte &gt;&gt; shift) &amp; <span class="tok-number">1</span> <span class="tok-keyword">for</span> byte <span class="tok-keyword">in</span> digest <span class="tok-keyword">for</span> shift <span class="tok-keyword">in</span> range(<span class="tok-number">7</span>, -<span class="tok-number">1</span>, -<span class="tok-number">1</span>))
+
+
+<span class="tok-keyword">def</span> commitment(secret):
+    <span class="tok-keyword">return</span> hashlib.sha256(<span class="tok-string">b&quot;\x00&quot;</span> + secret).digest()
+
+
+<span class="tok-keyword">class</span> OneTimeSigner:
+    <span class="tok-keyword">def</span> __init__(self):
+        self._secret = tuple((secrets.token_bytes(<span class="tok-number">32</span>), secrets.token_bytes(<span class="tok-number">32</span>))
+                             <span class="tok-keyword">for</span> _ <span class="tok-keyword">in</span> range(<span class="tok-number">256</span>))
+        self.public_key = tuple((commitment(a), commitment(b)) <span class="tok-keyword">for</span> a, b <span class="tok-keyword">in</span> self._secret)
+        self._used = <span class="tok-keyword">False</span>
+
+    <span class="tok-keyword">def</span> sign(self, message):
+        bits = message_bits(message)
+        <span class="tok-keyword">if</span> self._used:
+            <span class="tok-keyword">raise</span> RuntimeError(<span class="tok-string">&quot;one-time key already used&quot;</span>)
+        self._used = <span class="tok-keyword">True</span>  <span class="tok-comment"># In-memory guard only; not crash-safe or thread-safe.</span>
+        <span class="tok-keyword">return</span> tuple(self._secret[i][bit] <span class="tok-keyword">for</span> i, bit <span class="tok-keyword">in</span> enumerate(bits))
+
+
+<span class="tok-keyword">def</span> verify(public_key, message, signature):
+    <span class="tok-string">&quot;&quot;&quot;Malformed objects return False; no application-state validation here.&quot;&quot;&quot;</span>
+    <span class="tok-keyword">if</span> type(message) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> bytes <span class="tok-keyword">or</span> type(public_key) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> tuple <span class="tok-keyword">or</span> len(public_key) != <span class="tok-number">256</span>:
+        <span class="tok-keyword">return</span> <span class="tok-keyword">False</span>
+    <span class="tok-keyword">if</span> type(signature) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> tuple <span class="tok-keyword">or</span> len(signature) != <span class="tok-number">256</span>:
+        <span class="tok-keyword">return</span> <span class="tok-keyword">False</span>
+    <span class="tok-keyword">for</span> pair <span class="tok-keyword">in</span> public_key:
+        <span class="tok-keyword">if</span> type(pair) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> tuple <span class="tok-keyword">or</span> len(pair) != <span class="tok-number">2</span>:
+            <span class="tok-keyword">return</span> <span class="tok-keyword">False</span>
+        <span class="tok-keyword">if</span> any(type(x) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> bytes <span class="tok-keyword">or</span> len(x) != <span class="tok-number">32</span> <span class="tok-keyword">for</span> x <span class="tok-keyword">in</span> pair):
+            <span class="tok-keyword">return</span> <span class="tok-keyword">False</span>
+    <span class="tok-keyword">if</span> any(type(x) <span class="tok-keyword">is</span> <span class="tok-keyword">not</span> bytes <span class="tok-keyword">or</span> len(x) != <span class="tok-number">32</span> <span class="tok-keyword">for</span> x <span class="tok-keyword">in</span> signature):
+        <span class="tok-keyword">return</span> <span class="tok-keyword">False</span>
+    <span class="tok-keyword">return</span> all(hmac.compare_digest(commitment(value), public_key[i][bit])
+               <span class="tok-keyword">for</span> i, (bit, value) <span class="tok-keyword">in</span> enumerate(zip(message_bits(message), signature)))
+
+
+<span class="tok-keyword">if</span> __name__ == <span class="tok-string">&quot;__main__&quot;</span>:
+    signer = OneTimeSigner()
+    message = encode_payment(<span class="tok-number">7</span>, bytes.fromhex(<span class="tok-string">&quot;11&quot;</span> * <span class="tok-number">32</span>), <span class="tok-number">70</span>, <span class="tok-number">3</span>, <span class="tok-number">1000</span>)
+    signature = signer.sign(message)
+    print(<span class="tok-string">&quot;Message bytes:&quot;</span>, len(message))
+    print(<span class="tok-string">&quot;Signature bytes:&quot;</span>, sum(map(len, signature)))
+    print(<span class="tok-string">&quot;Valid:&quot;</span>, verify(signer.public_key, message, signature))
+    changed = encode_payment(<span class="tok-number">7</span>, bytes.fromhex(<span class="tok-string">&quot;11&quot;</span> * <span class="tok-number">32</span>), <span class="tok-number">90</span>, <span class="tok-number">3</span>, <span class="tok-number">1000</span>)
+    print(<span class="tok-string">&quot;Changed amount:&quot;</span>, verify(signer.public_key, changed, signature))
+    print(<span class="tok-string">&quot;Replay still verifies:&quot;</span>, verify(signer.public_key, message, signature))
+    <span class="tok-comment"># Never print real private values; these fresh demonstration keys are discarded.</span>
+</code></pre></figure><p class="code-caption">דוגמה 12.1. קוד מקורי לספר · מקור: <bdi dir="ltr">examples/python/lamport_lab.py</bdi></p>
+<p>encode_payment מגדירה בדיוק את 70 הבתים. היא דוחה סכום שאינו חיובי, מזהה מקבל באורך אחר ושלמים מחוץ לתחום השדה. message_bits מחשבת את הקלט המתמטי של החתימה. sign בוחרת רכיב אחד מכל זוג; verify בודקת מבנה, מחשבת את אותה סדרת ביטים ומשווה לכל התחייבות ציבורית מתאימה.</p>
+<p>הפלט מראה אורך הודעה 70, אורך חתימה 8,192, אימות תקין, דחייה אחרי שינוי סכום, ואז אימות תקין שוב של ההודעה המקורית. השורה האחרונה מכוונת: חתימה אינה נעשית פסולה רק מפני שמישהו כבר השתמש בה. צריך כלל מצב נוסף כדי למנוע ביצוע כפול.</p>
+<p>הבדיקות כוללות וקטור מלא של בתי ההודעה, מעבר עצמאי מן התקציר לביטים, אימות ידני של כל רכיב, שינוי כל אחד מהשדות, מפתח ציבורי אחר וחתימות באורך או מבנה שגויים. בדיקת replay מפעילה בנפרד רישום של הודעות שכבר התקבלו כדי להמחיש את שכבת היישום, ולא כחלק מאלגוריתם החתימה.</p>
+<aside class="callout warning"><strong>המימוש אינו ארנק או ספריית חתימות לייצור.</strong> דגל השימוש אינו מתמשך ואינו מסנכרן תהליכונים. הזיכרון אינו מוגן או מנוקה, והסודות נשארים באובייקט. הגישה באמצעות שדה Python פרטי בשם אינה גבול אבטחה. אין להשתמש בדוגמה לאחזקת נכסים.</aside>
+</section><section id="ch12-replay" data-terms="replay-attack"><h2>12.9 Replay: חתימה תקינה יכולה להיות פעולה כפולה</h2>
+<p><a class="term" data-term="replay-attack" href="../glossary.html#glossary-replay-attack">מתקפת שידור חוזר</a> משתמשת בהודעה תקינה בהקשר שבו לא התכוונו לקבל אותה שוב. היריב אינו חייב לדעת את המפתח. אם דנה חתמה על &quot;שלם 70 ליואב&quot;, העתקת אותם בתים משמרת את התאמת החתימה. מבחינת Verify לא נולד מידע חדש שאמור לשנות את התשובה.</p>
+<p>מספר רצף יכול לעזור אם הוא חתום ואם המקבל בודק אותו מול מצב מתמשך. למשל, חשבון שמצפה למספר 3 יקבל הוראה עם 3 ויעבור ל־4; אותה הוראה שוב תידחה. אבל בדיקת המספר ועדכון המצב צריכים להיות פעולה אטומית מול בקשות מקבילות. אחרת שני עובדים יכולים לבדוק 3 לפני שאחד מהם שמר 4.</p>
+<p>מועד תפוגה מגביל חלון קבלה, אך בתוך החלון אפשר עדיין לשדר שוב. הוא דורש גם כלל זמן מוסכם: מי קובע את הזמן, כמה סטייה נסבלת ומה קורה לשעון שחוזר לאחור? חתימה על מספר שנקרא expires אינה מגדירה את כללי הזמן בעצמה.</p>
+<p>מזהה רשת חתום נועד למנוע שימוש באותה הוראה במערכת אחרת שמפרשת את השדות באופן דומה. אם המאמת אינו משווה את המזהה לרשת שבה הוא פועל, הכללתו בחתימה אינה עוזרת. הגנה נוצרת מן הקשר בין שדה חתום לבין בדיקת מדיניות, לא מעצם הוספת שדה.</p>
+<p>המעבדה שלנו משתמשת במפתח חד־פעמי; מערכת יכולה לשמור גם רשימת מפתחות שכבר נוצלו. אבל יש להגדיר כיצד זה משתלב עם רצף החשבון והחלפת מפתח, ולשמור את התוצאה מול קריסה. אין להניח שדגל בצד החותם ימנע מהיריב לשדר עותק שכבר יצא לרשת.</p>
+</section><section id="ch12-malleability" data-terms="signature-malleability"><h2>12.10 Malleability: לשנות חתימה בלי לשנות הוראה</h2>
+<p><a class="term" data-term="signature-malleability" href="../glossary.html#glossary-signature-malleability">גמישות ייצוג של חתימה</a> היא האפשרות להפיק, מחתימה קיימת, ייצוג אחר שמאומת עבור אותה הודעה ואותו מפתח, בלי לדעת את הסוד. זו אינה בהכרח יכולת לחתום על הוראה חדשה. הגדרת אי־זיוף רגילה והגדרה חזקה יותר מבחינות בדיוק בין המטרות האלה.</p>
+<p>דוגמה כללית שאינה תלויה בעקומים: אם פורמט מקבל גם מספר עם אפסים מובילים וגם אותו מספר בלעדיהם, שתי מחרוזות שונות עשויות להתפרש לאותה חתימה מתמטית. מאמת שמקבל את שתיהן והמערכת שמזהה עסקאות לפי בתים מלאים עלולים לראות שני מזהים לאותה הרשאה.</p>
+<p>יש גם גמישות אלגברית במנגנונים מסוימים, שבה רכיב חתימה משתנה ועדיין מקיים את משוואת האימות. נלמד את הדוגמה של ECDSA אחרי חיבור נקודות וחשבון סקלרים. אין צורך להקדים כאן נוסחה שאינה מובנת כדי להבין את הסיכון ההנדסי.</p>
+<p>פתרונות עשויים לכלול קידוד קנוני, תנאי אימות מחמירים או הגדרה של מזהה פעולה שאינה מסתמכת על ייצוג בר־שינוי. אבל כל כלל חייב להיות תואם למפרט ולמנגנון. &quot;ננרמל את החתימה&quot; בלי לדעת אילו ייצוגים מותרים יכול ליצור אי־תאימות בין צמתים.</p>
+<p>לא כל הבדל בין שתי חתימות הוא התקפה. מנגנון אקראי יכול להפיק בכוונה חתימות שונות לאותה הודעה. גמישות עוסקת ביכולת יריב לשנות חתימה קיימת, ובמשמעות לכך במערכת. דטרמיניזם של החותם וייחודיות מתמטית של חתימה הם מושגים שונים.</p>
+</section><section id="ch12-trust" data-terms=""><h2>12.11 אימות מפתח, הרשאה ושינוי מצב</h2>
+<p>נבחן מסלול קבלה מסודר. תחילה מפענחים את הפורמט ובודקים אורכים וטווחים. אחר כך מזהים את ההקשר ואת המפתח שצריך לאשר את הפעולה לפי מצב מהימן. אז בודקים חתימה על הבתים שהמפרט קובע. לבסוף בודקים יתרה, מספר פעולה, מגבלות ומצב, ומחילים שינוי באופן עקבי.</p>
+<p>אין הכרח שכל מימוש יבצע את הבדיקות בדיוק בסדר הזה; לפעמים דוחים קלט זול לפני בדיקה יקרה או משלבים שלבים. אבל כל התנאים צריכים להתקיים, ולא להשתמש בתוצאת שלב אחד כתחליף לאחר. בפרט מפתח שהלקוח צירף אינו בהכרח מפתח שמותר לו לחייב את החשבון שהלקוח ציין.</p>
+<p>אימות מוצלח אינו נוכחות חיה של בעל המפתח. חתימה יכולה להיווצר אתמול ולהישלח היום; היא יכולה להיות מועתקת על ידי כל מי שראה אותה. כשצריך להוכיח השתתפות בהקשר טרי, משתמשים באתגר ובהקשר חתומים ובכללים שבודקים את טריותם.</p>
+<p>שינוי מפתח דורש גם הוא מדיניות. האם המפתח הישן רשאי לאשר חדש? האם יש תקופת השהיה, גורם התאוששות או מספר חותמים? אובדן סוד והחלפתו אינם פותרים בהכרח את מעמדן של חתימות שכבר קיימות. בפרוטוקול ציבורי כללים עמומים כאן יכולים להביא לצמתים שמקבלים מצבים שונים.</p>
+<p>יש להפריד בין מפתח, כתובת וזהות. כתובת יכולה להיות קידוד של תקציר מפתח או של תנאי הוצאה אחר; היא אינה תמיד המפתח עצמו. אדם יכול להחזיק מפתחות רבים, וכמה אנשים יכולים לשלוט יחד בתנאי הרשאה אחד. נבנה את ההבחנות האלה בפרקי Bitcoin והארנקים, לאחר שנכיר את האלגוריתמים.</p>
+</section><section id="ch12-implementation" data-terms=""><h2>12.12 כשלים מסביב למשוואה</h2>
+<p>אבטחת חתימה יכולה להיפגע כאשר סוד זמני שנדרש לאלגוריתם אינו נבחר כראוי, כאשר מידע דולף דרך זמן או חומרה, או כאשר תוקף משנה את ההודעה בין תצוגה לחתימה. בחלק מהמנגנונים ערך זמני מכונה nonce, אך הוא עשוי להיות חייב להישמר בסוד, בניגוד ל־nonce הציבורי של AEAD. המשמעות נקבעת לפי הפרוטוקול.</p>
+<p>פרקי ECDSA ו־Schnorr יראו אלגברית כיצד שימוש חוזר או חשיפה של ערך זמני עלולים לחשוף מפתח. בפרק הנוכחי ראינו מקרה אחר של ניהול שימוש: חתימת Lamport חושפת בהדרגה סודות ולכן מגבילה חתימה לפעם אחת. אין להחליף בין מנגנוני הכשל רק מפני שבשניהם יש &quot;שימוש חוזר&quot;.</p>
+<p>בדיקת חתימה מקבלת מידע מן היריב. לכן אורכי קלט, קידוד מספרים ותקפות מפתח ציבורי צריכים להיבדק לפני שימוש מסוכן. בעקומים נוסיף בהמשך תנאים על נקודות ותתי־חבורות. דילוג על בדיקה שאינה מופיעה במשוואה המקוצרת של הספר יכול לשנות את בעיית האבטחה כולה.</p>
+<p>מימוש קריפטוגרפי אמיתי משתמש בספרייה שנבדקה ומתאים את הממשק למפרט. גם אז נדרש ניתוח של שילוב הספרייה: מצב prehash, קידוד, תפקיד המפתח, טיפול בשגיאה וגרסאות. המסקנה מן המעבדה אינה &quot;אפשר לכתוב הכול לבד&quot;, אלא &quot;אפשר להבין מה הספרייה עושה ולבדוק שהמערכת מבקשת ממנה את הפעולה הנכונה&quot;.</p>
+</section><section id="ch12-exercises" data-terms=""><h2>12.13 תרגילים ופתרונות</h2>
+<ol>
+<li>תוקף שולח הודעה, חתימה ומפתח ציבורי, ו־Verify מחזירה True. מה עדיין צריך לדעת לפני חיוב חשבון של דנה?</li>
+<li>חשבו את גודל החתימה והמפתח הציבורי במבנה זוגות שבו חותמים על 128 ביטים וכל סוד ותקציר הם 32 בתים. האם החישוב מוכיח רמת אבטחה של 128 ביטים?</li>
+<li>מה בדיוק נכנס ל־SHA-256 שמפיק את ביטי החתימה במעבדה? מה אורך הקלט לפני הריפוד?</li>
+<li>מה קורה אם ספריית sign מגבבת בעצמה, אבל הקורא מעביר לה תקציר מתוך הנחה שהיא מצפה למצב prehash?</li>
+<li>שתי חתימות צעצוע חושפות דפוסים 1010 ו־1110. אילו דפוסים אפשר להרכיב מן הסודות שנחשפו?</li>
+<li>למה שינוי הסכום בהוראה דורש חתימה אחרת, אבל שידור חוזר של ההוראה אינו נכשל קריפטוגרפית?</li>
+<li>שני עובדים בודקים מספר רצף 5 בו־זמנית, ושניהם רואים שהמספר הבא הצפוי הוא 5. מה חסר מעבר לחתימה?</li>
+<li>האם מנגנון חתימה דטרמיניסטי מבטיח שכל מאמת מקבל רק ייצוג אחד של חתימה?</li>
+<li>איזה כשל יכול להתרחש כאשר משחזרים גיבוי של מפתח חד־פעמי לפני שהדגל used נשמר?</li>
+<li>הסבירו מדוע חתימה על מזהה רשת עוזרת רק כאשר המקבל גם בודק אותו.</li>
+</ol>
+<details><summary>פתרונות</summary>
+<p><strong>1.</strong> צריך לקשור את המפתח לחשבון שמותר לו לחייב, לבדוק שההודעה היא הפעולה המורשית ובהקשר הנכון, ולבדוק מצב כגון יתרה ומספר רצף. תוקף יכול ליצור זוג מפתחות משלו ולחתום בו על טענות כרצונו.</p>
+<p><strong>2.</strong> החתימה <bdi dir="ltr">128·32=4,096</bdi> בתים; המפתח הציבורי <bdi dir="ltr">2·128·32=8,192</bdi> בתים. הגדלים אינם הוכחת חוזק: צריך לנתח גיבוב הודעה, חיפוש מקורות, מטרות מרובות וגבולות שימוש.</p>
+<p><strong>3.</strong> עשרת הבתים של CB-SIG-v1 וסיומת אפס, ואחריהם 70 בתי encode_payment. האורך 80 בתים, כלומר 640 ביטים. ריפוד SHA-256 מוסיף את הנדרש לפי אלגוריתם הגיבוב.</p>
+<p><strong>4.</strong> מתקבלת חתימה לפי קלט או מצב אחר מן המצופה. היא עשויה להיכשל מול צד אחר או להפר את כוונת הפרוטוקול. יש להשתמש בממשק ובווריאנט שהמפרט מגדיר, ולא להסיק מן השם sign.</p>
+<p><strong>5.</strong> רק הביט השני שונה; מתקבלים 1010 ו־1110, בלי דפוס חדש נוסף במקרה הזה. דוגמה זו מראה ששימוש כפול אינו תמיד חושף מיד חתימה חדשה; ההבטחה החד־פעמית בכל זאת אינה מכסה אותו.</p>
+<p><strong>6.</strong> שינוי סכום משנה את הבתים ולכן צפוי לשנות את התקציר ואת הסודות הדרושים. עותק זהה משמר את אותם קלטי אימות. מניעת ביצוע חוזר היא בדיקת מצב.</p>
+<p><strong>7.</strong> בדיקה ועדכון אטומיים, או מנגנון סדר אחר שמונע לשתי פעולות לצרוך אותו מצב. חתימה תקינה בשני העובדים אינה מסנכרנת אותם.</p>
+<p><strong>8.</strong> לא. דטרמיניזם מתאר את פלט החותם. המאמת עשוי לקבל ייצוגים או ערכים נוספים; זו שאלה אחרת של כללי אימות וגמישות.</p>
+<p><strong>9.</strong> אותו חומר פרטי עשוי לחתום על הודעה שנייה. דגל בזיכרון או גיבוי מיושן אינם מבטיחים חד־פעמיות מול שחזור.</p>
+<p><strong>10.</strong> החתימה מגינה מפני שינוי המזהה, אך אינה קובעת מהו המזהה המותר. אם המקבל מקבל כל מזהה, הוא מאמת נאמנה שדה שאינו אוכף בו הפרדה.</p>
+</details>
+</section><section id="ch12-summary" data-terms=""><h2>12.14 מה כבר אפשר להבין לפני עקומים?</h2>
+<p>חתימה היא תהליך עם קלטים וגבולות ברורים. יוצרים סוד ומפתח ציבורי קשור, מקודדים הודעה באופן חד־משמעי, מפיקים חתימה לפי האלגוריתם ובודקים אותה מול המפתח והבתים הצפויים. אין צורך לדמיין הצפנה בכיוון הפוך, ואין צורך להסתיר את ההודעה כדי למנוע זיוף.</p>
+<p>במעבדה יכולנו לעבור משדה הסכום בבתים אל תקציר, מן התקציר אל 256 בחירות סודות, ומכל סוד אל בדיקה ציבורית. ראינו גם את המחיר: חתימה גדולה וניהול שימוש יחיד. המנגנונים שנלמד בהמשך יציעו פשרות אחרות, אבל לא יבטלו את הצורך להבין את הבתים, את ההקשר ואת מצב היישום.</p>
+<p>הפרק הבא בונה את הכלים למנגנונים הנפוצים ב־Bitcoin: שדה סופי, נקודות על עקום, חוק חיבור, כפל בסקלר ומבנה secp256k1. אחריו נוכל לכתוב ולהסביר את משוואות ECDSA ו־Schnorr, ולחבר בין סוד פרטי, מפתח ציבורי, nonce וחתימה בלי לדלג על המתמטיקה שביניהם.</p>
+</section><section id="ch12-sources" data-terms=""><h2>מקורות והעמקה</h2><p>סקירת המקורות לפרק תועדה ב־18.10.2026; תאריך בדיקה מאוחר יותר מופיע ליד מקור שנוסף לאחר מכן. ההפניות תומכות בטענות הסמוכות להן; קטעי קוד חיצוניים מסומנים ומיוחסים בנפרד. יתר הדוגמאות, התרשימים והתרגילים מקוריים. אין בפרק נתוני שוק חיים.</p><ol><li id="ch12-ref-rfc8032"><a dir="auto" href="https://www.rfc-editor.org/rfc/rfc8032" rel="noreferrer">RFC 8032: Edwards-Curve Digital Signature Algorithm (EdDSA)</a><span class="source-note">Simon Josefsson &amp; Ilari Liusvaara · 2017-01 · נבדק: 2026-10-18</span><span class="source-note">נבדקה הבחנת מצבי prehash והקשר, וסעיפי 8.3–8.6. לא משמש ללימוד משוואות EdDSA לפני פרק העקומים.</span></li><li id="ch12-ref-mit-signatures"><a dir="auto" href="https://mit-pdos.github.io/6.1600-notes/lec05.pdf" rel="noreferrer">Digital Signatures — lecture 5</a><span class="source-note">MIT 6.1600 course notes · undated course notes; accessed 2026-10-18 · נבדק: 2026-10-18</span><span class="source-note">נבדקו חתימה לביט, מבנה Lamport והרחבת hash-and-sign. הקידוד, התגים, הקוד והתרגילים בספר נכתבו במיוחד לפרויקט.</span></li><li id="ch12-ref-lamport1979"><a dir="auto" href="https://lamport.azurewebsites.net/pubs/dig-sig.pdf" rel="noreferrer">Constructing Digital Signatures from a One Way Function</a><span class="source-note">Leslie Lamport · 1979-10-18 · נבדק: 2026-10-18</span><span class="source-note">מקור היסטורי: חתימה באמצעות חשיפת סודות והגבלת שימוש. הניסוח המקורי בתתי־קבוצות מובחן במפורש ממבנה זוגות הסודות שבמעבדה.</span></li><li id="ch12-ref-fips205"><a dir="auto" href="https://csrc.nist.gov/pubs/fips/205/final" rel="noreferrer">FIPS 205: Stateless Hash-Based Digital Signature Standard</a><span class="source-note">NIST · 2024-08-13 · נבדק: 2026-10-30</span><span class="source-note">SLH-DSA המבוסס על SPHINCS+.</span></li><li id="ch12-ref-bip340"><a dir="auto" href="https://github.com/bitcoin/bips/blob/master/bip-0340.mediawiki" rel="noreferrer">BIP340: Schnorr Signatures for secp256k1</a><span class="source-note">Pieter Wuille, Jonas Nick, Tim Ruffing · Assigned 2020-01-19; accessed 2026-10-18 · נבדק: 2026-10-18</span><span class="source-note">נבדקו Default Signing, Verification, קידודי x-only והודעות באורך משתנה. מקור מתעדכן; אין כאן קביעה של גרסת Bitcoin Core.</span></li></ol></section></div><aside class="rail"><details open><summary>בפרק הזה</summary><ol><li><a href="#ch12-goal">12.1 ראיה ציבורית שמקורה בסוד פרטי</a></li><li><a href="#ch12-interface">12.2 שלושת הממשקים והגדרת האיום</a></li><li><a href="#ch12-prehash">12.3 חתימה על הודעה לעומת חתימה על תקציר</a></li><li><a href="#ch12-bytes">12.4 דוגמה מלאה: 70 בתי הוראת תשלום</a></li><li><a href="#ch12-one-bit">12.5 חתימה על ביט אחד באמצעות גיבוב</a></li><li><a href="#ch12-lamport">12.6 ממפתח לביט אחד לחתימת הודעה</a></li><li><a href="#ch12-reuse">12.7 מדוע חד־פעמיות היא חלק מן האלגוריתם?</a></li><li><a href="#ch12-code">12.8 מעבדה: מהבתים אל 256 בדיקות</a></li><li><a href="#ch12-replay">12.9 Replay: חתימה תקינה יכולה להיות פעולה כפולה</a></li><li><a href="#ch12-malleability">12.10 Malleability: לשנות חתימה בלי לשנות הוראה</a></li><li><a href="#ch12-trust">12.11 אימות מפתח, הרשאה ושינוי מצב</a></li><li><a href="#ch12-implementation">12.12 כשלים מסביב למשוואה</a></li><li><a href="#ch12-exercises">12.13 תרגילים ופתרונות</a></li><li><a href="#ch12-summary">12.14 מה כבר אפשר להבין לפני עקומים?</a></li><li><a href="#ch12-sources">מקורות והעמקה</a></li></ol></details><div class="notes live"></div></aside></div><footer class="cfoot"><button class="done" data-complete="12" aria-pressed="false">לסמן שקראתי</button><a class="next" href="13-elliptic-curves.html"><small>הפרק הבא</small>עקומים אליפטיים ו־secp256k1</a><a class="prev" href="11-randomness.html">הפרק הקודם: אקראיות וגזירת מפתחות</a></footer></article><script type="application/json" id="terms">{"digital-signature": {"h": "חתימה דיגיטלית", "e": "Digital Signature", "d": "מנגנון יצירה באמצעות מפתח פרטי ואימות ציבורי של קשר בין מפתח להודעה, תחת הנחות אבטחה."}, "one-time-signature": {"h": "חתימה חד־פעמית", "e": "One-Time Signature", "d": "מנגנון חתימה שהבטחתו מוגבלת לשימוש יחיד במפתח; שימוש חוזר מחוץ למודל עלול לאפשר זיוף."}, "replay-attack": {"h": "מתקפת שידור חוזר", "e": "Replay Attack", "d": "שימוש חוזר בהודעה תקינה במקום שבו נדרש להבחין בין פעולה חדשה להעתקה."}, "signature-malleability": {"h": "גמישות ייצוג של חתימה", "e": "Signature Malleability", "d": "אפשרות לשנות חתימה קיימת לייצוג מתקבל אחר עבור אותה הודעה ומפתח, בלי לדעת את הסוד."}}</script></main>
+<dialog id="menu" aria-label="כל הפרקים"></dialog>
+<dialog id="search" aria-label="חיפוש"><form method="dialog"><label class="sr" for="q">חיפוש בספר</label><input id="q" type="search" placeholder="מושג, ביטוי או שם" autocomplete="off"><button>סגירה</button></form><div class="hits" aria-live="polite"></div></dialog>
+<div class="toast" role="status"></div><div class="pop" hidden></div><script src="../assets/chapters.js" defer></script><script src="../assets/app.js" defer></script></body></html>
